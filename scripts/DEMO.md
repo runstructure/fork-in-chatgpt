@@ -1,5 +1,18 @@
 # Structure Fork rehearsal
 
+## Before live Work QA
+
+Install Chromium for local testing once with `npx playwright install chromium`.
+Run `npm run check:work` before deploying. It builds the app and runs server and
+browser checks, including native form dismissal, a missing presentation hint,
+explicit fork confirmation, pack installation, and renewed approval when a
+revision moves.
+
+After deployment, run `npm run check:live` to verify the live tool metadata and
+bundled HTML match the tested build. Give desktop QA one action and one expected
+visible result for that release. Include the current release and ask for the
+visible label or screenshot if Work behaves differently.
+
 ## Plugin ZIP
 
 From the repository root, run `python3 scripts/build-plugin.py`. Import

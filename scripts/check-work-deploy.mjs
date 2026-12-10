@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const origin = new URL(process.argv[2] ?? "https://mcp.runstructure.com");
+const version = "2026-07-28";
+const apps = [
+  ["explore.open", "ui://structure/explore", "explore.html"],
+  ["list_forkable", "ui://structure/explore/catalog", "explore.html"],
+  ["fork", "ui://structure/fork-panel", "fork-panel.html"],
+  ["install_pack", "ui://structure/fork-panel", "fork-panel.html"],
+  ["get_update", "ui://structure/update-card", "update-card.html"],
+  ["apply_update", "ui://structure/update-card", "update-card.html"],
+];
+
+async function callMcp(method, params = {}) {
+  const response = await fetch(new URL("/mcp", origin), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": version,
+      "Mcp-Method": method,
+      ...(params.uri && { "Mcp-Name": params.uri }),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 1, method, params: {
+        ...params,
+        _meta: { "io.modelcontextprotocol/protocolVersion": version, "io.modelcontextprotocol/clientCapabilities": {} },
+      },
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  assert.equal(response.status, 200, `${method} ${params.uri ?? ""}`);
+  const raw = await response.text();
+  const data = raw.trim().startsWith("{") ? raw : raw.split("\n").find((line) => line.startsWith("data: "))?.slice(6);
+  assert.ok(data, `${method} did not return JSON-RPC`);
+  const { result } = JSON.parse(data);
+  assert.ok(result, `${method} did not return a result`);
+  return result;
+}
+
+const [health, registry] = await Promise.all([
+  fetch(new URL("/health", origin), { signal: AbortSignal.timeout(12_000) }).then((response) => response.json()),
+  callMcp("tools/list"),
+]);
+assert.equal(health.ok, true, "The hosted MCP failed its health check");
+for (const [name, uri] of apps) {
+  const tool = registry.tools.find((entry) => entry.name === name);
+  assert.equal(tool?._meta?.ui?.resourceUri, uri, `${name} advertises a different resource`);
+  assert.ok(tool.outputSchema, `${name} is missing its output schema`);
+}
+
+const resources = new Map(apps.map(([, uri, file]) => [uri, file]));
+await Promise.all([...resources].map(async ([uri, file]) => {
+  const [remote, local] = await Promise.all([
+    callMcp("resources/read", { uri }),
+    readFile(new URL(`../dist/ui/${file}`, import.meta.url), "utf8"),
+  ]);
+  assert.ok(remote.contents[0]?.text === local, `${uri} differs from the locally tested build`);
+}));
+console.log(`Live Work preflight passed for ${origin.origin}. All six tool bindings and four resources match.`);

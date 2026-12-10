@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+import { loadConfig } from "../dist/config.js";
+import { DEMO_BASE_REPO } from "../dist/fork/bases.js";
+import { forkAnswerDefaults } from "../dist/fork/types.js";
+import { createHostedMcpApp } from "../dist/server.js";
+
+const origin = "https://structure-work-fixture.invalid";
+const version = "2026-07-28";
+const forkRepo = "runstructure/maple-vet";
+const baseSha = "a".repeat(40);
+const forkSha = "b".repeat(40);
+const movedForkSha = "c".repeat(40);
+const routine = "routines/weekly-client-update.md";
+const source = {
+  base_repo: DEMO_BASE_REPO,
+  base_name: "Bright Smile Dental",
+  base_sha: baseSha,
+  base_files_pushed: 2,
+  skipped_private_count: 1,
+  compare_url: `https://github.com/${DEMO_BASE_REPO}/compare/seed-v1...${baseSha}`,
+  commit_url: `https://github.com/${DEMO_BASE_REPO}/commit/${baseSha}`,
+  forks_notified_count: 0,
+  other_forks_notified: [],
+};
+const receipt = {
+  base_repo: DEMO_BASE_REPO, base_name: source.base_name, base_sha: baseSha,
+  fork_repo: forkRepo, fork_url: `https://github.com/${forkRepo}`, fork_commit_sha: forkSha,
+  client_name: forkAnswerDefaults.client_name, playbook_count: 28, identity_count: 5,
+  skipped_private_count: 6, still_mentions_original: [], check_errors: 0, pack_ids: [],
+};
+
+let browser;
+before(async () => { browser = await chromium.launch(); });
+after(async () => { await browser?.close(); });
+
+async function startFixture(t, operations = {}) {
+  const directory = await mkdtemp(join(tmpdir(), "structure-work-ui-"));
+  const app = createHostedMcpApp(loadConfig({
+    PUBLIC_BASE_URL: origin,
+    GITHUB_TOKEN: "work-ui-fixture",
+    DATA_DIR: directory,
+    WORK_DIR: directory,
+  }), { forkOperations: operations });
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  app.server.listen(0, "127.0.0.1");
+  await once(app.server, "listening");
+  const local = `http://127.0.0.1:${app.server.address().port}`;
+
+  async function request(method, params = {}) {
+    const name = params.name ?? params.uri;
+    const response = await fetch(`${local}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": version,
+        "Mcp-Method": method,
+        ...(name && { "Mcp-Name": name }),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0", id: 1, method, params: {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientCapabilities": {
+              elicitation: { form: {} },
+              extensions: { "openai/elicitation": { form: {} } },
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    assert.equal(response.status, 200, method);
+    const body = await response.text();
+    const json = body.trim().startsWith("{") ? body : body.split("\n").find((line) => line.startsWith("data: "))?.slice(6);
+    assert.ok(json, `${method} did not return a JSON-RPC response`);
+    const responseData = JSON.parse(json);
+    assert.ok(responseData.result, `${method} did not return a result`);
+    return responseData.result;
+  }
+
+  async function call(name, args) {
+    const params = { name, arguments: args };
+    const initial = await request("tools/call", params);
+    if (initial.resultType !== "input_required") return initial;
+    assert.equal(name, "fork");
+    assert.equal(initial.inputRequests.fork_answers.method, "elicitation/create");
+    return await request("tools/call", { ...params, inputResponses: { fork_answers: { action: "decline" } } });
+  }
+
+  return { request, call, local };
+}
+
+async function openCard(t, fixture, toolName, input) {
+  const [tools, initial] = await Promise.all([fixture.request("tools/list"), fixture.call(toolName, input)]);
+  const uri = tools.tools.find(({ name }) => name === toolName)?._meta?.ui?.resourceUri;
+  assert.ok(uri, `${toolName} has no MCP App`);
+  const resource = (await fixture.request("resources/read", { uri })).contents[0];
+  const page = await browser.newPage({ viewport: { width: 700, height: 860 } });
+  page.setDefaultTimeout(5_000);
+  const errors = [];
+  const calls = [];
+  const messages = [];
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  // The only browser fetch allowed in this harness is the local confirmation fixture.
+  await page.route("**/*", async (route) => {
+    if (route.request().url() !== `${origin}/fork/confirm`) return route.abort();
+    const response = await route.fetch({ url: `${fixture.local}/fork/confirm`, maxRedirects: 0 });
+    await route.fulfill({ response });
+  });
+  await page.exposeFunction("callWorkTool", ({ name, arguments: args }) => {
+    calls.push({ name, args });
+    // Work can forward a tool call without the app's presentation metadata.
+    return fixture.call(name, args);
+  });
+  await page.exposeFunction("recordWorkMessage", (message) => { messages.push(message); });
+  await page.evaluate(({ html, initial, connectDomains }) => {
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("sandbox", "allow-scripts allow-forms");
+    iframe.style = "display:block;border:0;width:100%;height:100vh";
+    const send = (data) => iframe.contentWindow.postMessage({ jsonrpc: "2.0", ...data }, "*");
+    window.showToolResult = (params) => send({ method: "ui/notifications/tool-result", params });
+    window.addEventListener("message", async ({ data, source }) => {
+      if (source !== iframe.contentWindow || data.jsonrpc !== "2.0") return;
+      const reply = (result) => send({ id: data.id, result });
+      switch (data.method) {
+        case "ui/initialize":
+          reply({
+            protocolVersion: data.params.protocolVersion,
+            hostInfo: { name: "Work test host", version: "1" },
+            hostCapabilities: { serverTools: {}, message: {}, experimental: { "openai/message": {} } },
+            hostContext: { theme: "dark", displayMode: "fullscreen" },
+          });
+          break;
+        case "ui/notifications/initialized":
+          window.showToolResult(initial);
+          break;
+        case "tools/call":
+          reply(await window.callWorkTool(data.params));
+          break;
+        case "ui/message":
+          await window.recordWorkMessage(data.params);
+          reply({});
+          break;
+      }
+    });
+    const connectSource = connectDomains.join(" ") || "'none'";
+    const csp = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ${connectSource}`;
+    iframe.srcdoc = html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${csp}">`);
+    document.body.append(iframe);
+  }, { html: resource.text, initial, connectDomains: resource._meta?.ui?.csp?.connectDomains ?? [] });
+  return { frame: page.frameLocator("iframe"), page, initial, uri, calls, messages };
+}
+
+async function checkClientFields(frame) {
+  await frame.getByRole("button", { name: "Create fork" }).waitFor();
+  for (const [label, key] of [
+    ["New client name", "client_name"],
+    ["Owner and voice", "owner_and_voice"],
+    ["What does the company do?", "about"],
+  ]) {
+    assert.equal(await frame.getByRole("textbox", { name: label }).inputValue(), forkAnswerDefaults[key]);
+  }
+}
+
+test("chat review opens in place after native dismissal and writes only on Create fork", async (t) => {
+  const writes = [];
+  const fixture = await startFixture(t, {
+    async createFork(_config, repo, answers) {
+      writes.push({ repo, answers });
+      return { ...receipt, base_repo: repo, client_name: answers.client_name };
+    },
+  });
+  const { frame, page, initial, calls, messages } = await openCard(t, fixture, "fork", { base_repo: DEMO_BASE_REPO });
+  await frame.getByRole("button", { name: "Review client details" }).click();
+  await checkClientFields(frame);
+  await page.evaluate((result) => window.showToolResult(result), initial);
+  await frame.getByRole("button", { name: "Create fork" }).click();
+  await frame.getByRole("heading", { name: "Maple Vet Clinic forked" }).waitFor();
+  assert.deepEqual(calls, []);
+  assert.deepEqual(messages, []);
+  assert.deepEqual(writes, [{ repo: DEMO_BASE_REPO, answers: forkAnswerDefaults }]);
+  assert.equal(await frame.locator("#playbook-count").textContent(), "28");
+  assert.equal(await frame.locator("#private-count").textContent(), "6");
+});
+
+test("the fresh chat catalog opens the fork form even when Work drops the presentation hint", async (t) => {
+  const fixture = await startFixture(t);
+  const { frame, uri, calls, messages } = await openCard(t, fixture, "list_forkable", {});
+  assert.equal(uri, "ui://structure/explore/catalog");
+  const search = frame.getByRole("searchbox", { name: "Search playbooks and packs" });
+  await search.fill("bright dental");
+  await frame.getByRole("button", { name: "Fork Bright Smile Dental" }).click();
+  await checkClientFields(frame);
+  assert.deepEqual(calls, [{ name: "fork", args: { base_repo: DEMO_BASE_REPO } }]);
+  assert.deepEqual(messages, []);
+  await frame.getByRole("button", { name: "Back to companies" }).click();
+  assert.equal(await search.inputValue(), "bright dental");
+});
+
+test("the gallery pack waits for a valid destination and displays the install receipt", async (t) => {
+  const installs = [];
+  const fixture = await startFixture(t, {
+    async installPack(_config, input) {
+      installs.push(input);
+      return {
+        status: "installed", message: "Installed the GTM pack.",
+        installed_files: [
+          "departments/marketing/mission.md",
+          "departments/marketing/content-strategy.md",
+          "departments/marketing/listening-brief.md",
+          "departments/marketing/processes/outbound-review.md",
+        ],
+        receipt: { ...receipt, playbook_count: 32, pack_ids: ["gtm-outbound"] },
+      };
+    },
+  });
+  const { frame } = await openCard(t, fixture, "list_forkable", {});
+  await frame.getByRole("searchbox", { name: "Search playbooks and packs" }).fill("outbound");
+  await frame.getByText("Install on a fork", { exact: true }).click();
+  const destination = frame.getByRole("textbox", { name: "Fork repository" });
+  const install = frame.getByRole("button", { name: "Install GTM Pack" });
+  await destination.fill("invalid");
+  await install.click();
+  await frame.getByText("Enter a Structure fork as owner/repo.").waitFor();
+  assert.deepEqual(installs, []);
+  await destination.fill(forkRepo);
+  await install.click();
+  await frame.getByText("28 base + 4 GTM = 32 playbook · 0 errors").waitFor();
+  assert.deepEqual(installs, [{ fork_repo: forkRepo, pack_id: "gtm-outbound" }]);
+});
+
+test("a moved fork requires another approval using the visible revisions", async (t) => {
+  const reviewed = {
+    ...source, fork_repo: forkRepo, fork_sha: forkSha, up_to_date: false,
+    changed_runs_files: [{
+      path: routine, change: "modified", disposition: "apply",
+      diff_lines: ["+ Open with the single number that moved most this week."],
+    }],
+  };
+  const moved = { ...reviewed, fork_sha: movedForkSha };
+  const writes = [];
+  const releaseStale = Promise.withResolvers();
+  const fixture = await startFixture(t, {
+    async getUpdate() { return reviewed; },
+    async applyUpdate(_config, approval) {
+      writes.push(approval);
+      if (writes.length === 1) {
+        await releaseStale.promise;
+        return { status: "stale", up_to_date: false, message: "The fork changed.", update: moved };
+      }
+      return {
+        status: "applied", up_to_date: true, message: "The approved update was applied.",
+        ledger: {
+          ...source, fork_repo: forkRepo, fork_commit_sha: "d".repeat(40),
+          applied_files: [routine], skipped_local_edits: [], upstream_records_added: 0, check_errors: 0,
+        },
+      };
+    },
+  });
+  const { frame } = await openCard(t, fixture, "get_update", { fork_repo: forkRepo });
+  try {
+    await frame.getByText(baseSha, { exact: true }).waitFor();
+    await frame.getByText(forkSha, { exact: true }).waitFor();
+    assert.deepEqual(writes, []);
+    await frame.getByRole("button", { name: "Take the update" }).click();
+    await frame.getByRole("button", { name: "Applying update…" }).waitFor();
+  } finally {
+    releaseStale.resolve();
+  }
+  await frame.getByText(movedForkSha, { exact: true }).waitFor();
+  assert.deepEqual(writes, [{ fork_repo: forkRepo, expected_base_sha: baseSha, expected_fork_sha: forkSha }]);
+  await frame.getByRole("button", { name: "Take the update" }).click();
+  await frame.getByRole("heading", { name: "Destination commit ledger" }).waitFor();
+  assert.deepEqual(writes[1], { fork_repo: forkRepo, expected_base_sha: baseSha, expected_fork_sha: movedForkSha });
+  await frame.getByText(/0 upstream record files added/).waitFor();
+});
