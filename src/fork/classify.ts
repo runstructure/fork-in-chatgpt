@@ -36,8 +36,11 @@ export function isGeneratedPath(file: string): boolean {
 }
 
 export function referencesPrivatePath(file: string, text: string, privatePaths: Iterable<string>): boolean {
+  const references = (file + "\n" + text).toLowerCase();
   for (const excluded of privatePaths) {
-    if (file.includes(excluded) || text.includes(excluded)) return true;
+    const path = excluded.toLowerCase();
+    const basename = path.slice(path.lastIndexOf("/") + 1);
+    if (references.includes(path) || (basename && references.includes(basename))) return true;
   }
   return false;
 }

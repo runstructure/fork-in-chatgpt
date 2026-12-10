@@ -71,6 +71,19 @@ export class SubscriptionStore {
     return this.update((next) => next.delete(id));
   }
 
+  removeFork(forkRepo: string): Promise<boolean> {
+    return this.update((next) => {
+      let removed = false;
+      for (const [id, sub] of next) {
+        if (sub.eventName === "base.updated" && sub.arguments.fork_repo === forkRepo) {
+          next.delete(id);
+          removed = true;
+        }
+      }
+      return removed;
+    });
+  }
+
   listAll(): EventSubscription[] {
     const out: EventSubscription[] = [];
     for (const [id, sub] of this.subscriptions) {

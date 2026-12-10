@@ -126,6 +126,27 @@ export async function filterBaseChanges(
     groups.push(changes);
   }
   if (remaining.size) throw new Error("Incomplete upstream comparison.");
+  // Check referenced paths even when the file they point to did not change.
+  // This avoids leaking the name of a typed record stored outside records/.
+  const candidates = new Map<string, TreeEntry>();
+  for (const [file, entry] of new Map([...before, ...after])) {
+    if (privatePaths.has(file) || isGeneratedPath(file)) continue;
+    if (groups.some((group) => group.some((change) =>
+      change.path !== file && referencesPrivatePath(
+        change.path, (change.before?.text ?? "") + "\n" + (change.after?.text ?? ""), [file],
+      ),
+    ))) {
+      candidates.set(file, entry);
+    }
+  }
+  await Promise.all([...candidates].map(async ([file, entry]) => {
+    const old = before.get(file);
+    const [next, previous] = await Promise.all([
+      version(file, entry),
+      old && !sameEntry(old, entry) ? version(file, old) : undefined,
+    ]);
+    if (next.band === "private" || previous?.band === "private") privatePaths.add(file);
+  }));
   summary.base_files_pushed = comparison.files.length;
   const changes = groups.flatMap((group) => {
     if (group.some((file) => referencesPrivatePath(

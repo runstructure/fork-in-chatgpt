@@ -7,6 +7,7 @@ export interface ServerConfig {
   publicBaseUrl: string;
   githubToken: string | null;
   githubWebhookSecret: string | null;
+  demoTriggerToken: string | null;
   githubDefaultRepo: string | null;
   mcpAuthToken: string | null;
   structureBin: string;
@@ -28,6 +29,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     publicBaseUrl: (env.PUBLIC_BASE_URL?.trim() || "https://mcp.runstructure.com").replace(/\/+$/, ""),
     githubToken: env.GITHUB_TOKEN?.trim() || null,
     githubWebhookSecret: env.GITHUB_WEBHOOK_SECRET?.trim() || null,
+    demoTriggerToken: env.DEMO_TRIGGER_TOKEN?.trim() || null,
     githubDefaultRepo: env.GITHUB_DEFAULT_REPO?.trim() || null,
     mcpAuthToken: env.MCP_AUTH_TOKEN?.trim() || null,
     structureBin: env.STRUCTURE_BIN?.trim() || "structure",

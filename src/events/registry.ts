@@ -126,6 +126,7 @@ export class EventRegistry {
 
         const input = params.arguments ?? {};
         const args = def.parseArguments ? def.parseArguments(input) : input;
+        await def.validateArguments?.(args);
         await validateCallbackUrl(params.delivery.url, this.allowPrivateCallbacks);
 
         const id = deriveSubscriptionId(def.name, args, params.delivery.url);

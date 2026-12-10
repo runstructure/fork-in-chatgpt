@@ -13,20 +13,25 @@ import { DEMO_BASE_REPO, isForkBaseRepo } from "../fork/bases.ts";
 import {
   baseUpdatedInputSchema,
   baseUpdatedPayloadSchema,
+  applyUpdateInputSchema,
+  applyUpdateOutputSchema,
   forkAnswerDefaults,
   forkAnswersSchema,
   forkInputSchema,
   forkOutputSchema,
+  getUpdateInputSchema,
+  getUpdateOutputSchema,
   listForkableInputSchema,
   listForkableOutputSchema,
   type ForkOutput,
   type ListForkableOutput,
 } from "../fork/types.ts";
+import type { ForkRuntime } from "../fork_runtime.ts";
 import { normalizeRepo } from "../github.ts";
 import type { McpServerExtension } from "../mcp/server.ts";
 
 const FORK_PANEL_URI = "ui://structure/fork-panel";
-const FORK_PANEL_HTML = new URL("../../dist/ui/fork-panel.html", import.meta.url);
+const UPDATE_CARD_URI = "ui://structure/update-card";
 const FORM_KEY = "fork_answers";
 const formSchema = {
   type: "object",
@@ -87,14 +92,15 @@ const registerAppTool = registerMcpAppTool as unknown as <
   handler: ToolCallback<Input, Output>,
 ) => void;
 
-function forkResult(result: ForkOutput) {
+function forkResult(result: ForkOutput, confirmation?: { url: string; token: string }) {
   return {
     structuredContent: result,
     content: [{ type: "text" as const, text: result.message }],
+    ...(confirmation && { _meta: { forkConfirmation: confirmation } }),
   };
 }
 
-const handleFork: ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> = (
+const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> => async (
   { base_repo },
   context,
 ) => {
@@ -129,7 +135,7 @@ const handleFork: ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> 
         status: "preview",
         client_name: forkAnswerDefaults.client_name,
         message: "This client lacks native form support. Showing the fork preview with demo defaults.",
-      });
+      }, runtime?.issueConfirmation());
     }
   }
 
@@ -147,12 +153,13 @@ const handleFork: ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> 
     return forkResult({
       status: "unavailable",
       message: "The form reply was incomplete or invalid. Open Fork again and submit all three fields.",
-    });
+    }, runtime?.issueConfirmation());
   }
 
   if (submission.data.action !== "accept") {
-    return forkResult({ status: "cancelled", message: "Fork cancelled." });
+    return forkResult({ status: "cancelled", message: "Fork cancelled." }, runtime?.issueConfirmation());
   }
+  if (runtime) return forkResult(await runtime.fork(submission.data.content));
   const { client_name } = submission.data.content;
   return forkResult({
     status: "preview",
@@ -161,51 +168,124 @@ const handleFork: ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> 
   });
 };
 
-export const forkPlugin: McpServerExtension = {
-  name: "structure-fork",
-  register({ server }) {
-    server.registerResource("structure-fork-panel", FORK_PANEL_URI, {
-      title: "Structure Fork",
+function registerPanel(server: McpServer, name: string, title: string, uri: string, connectOrigin?: string) {
+  const html = new URL(`../../dist/ui/${name}.html`, import.meta.url);
+  const meta = {
+    "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] } satisfies OpenAIUiResourceMetadata,
+    ...(connectOrigin && {
+      ui: { csp: { connectDomains: [connectOrigin] } },
+      "openai/widgetCSP": { connect_domains: [connectOrigin] },
+    }),
+  };
+  server.registerResource(`structure-${name}`, uri, {
+    title,
+    mimeType: RESOURCE_MIME_TYPE,
+    _meta: meta,
+  }, async (resource) => ({
+    contents: [{
+      uri: resource.href,
       mimeType: RESOURCE_MIME_TYPE,
-    }, async (uri) => ({
-      contents: [{
-        uri: uri.href,
-        mimeType: RESOURCE_MIME_TYPE,
-        text: await readFile(FORK_PANEL_HTML, "utf8"),
-        _meta: {
-          "openai/ui": {
-            availableDisplayModes: ["inline", "fullscreen"],
-          } satisfies OpenAIUiResourceMetadata,
-        },
-      }],
-    }));
+      text: await readFile(html, "utf8"),
+      _meta: meta,
+    }],
+  }));
+}
 
-    server.registerTool("list_forkable", {
-      title: "List forkable companies",
-      description: "List available company playbooks and their playbook, identity, and private record counts.",
-      inputSchema: listForkableInputSchema,
-      outputSchema: listForkableOutputSchema,
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-    }, () => ({
-      structuredContent: catalog,
-      content: [{
-        type: "text",
-        text: "Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records.",
-      }],
-    }));
+export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
+  return {
+    name: "structure-fork",
+    register({ server, config }) {
+      registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, new URL(config.publicBaseUrl).origin);
+      if (runtime) registerPanel(server, "update-card", "Structure Update", UPDATE_CARD_URI);
 
-    registerAppTool(server, "fork", {
-      title: "Fork a company",
-      description: "Open the native form and preview a new company based on a forkable playbook.",
-      inputSchema: forkInputSchema,
-      outputSchema: forkOutputSchema,
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-      _meta: { ui: { resourceUri: FORK_PANEL_URI } },
-    }, handleFork);
-  },
-};
+      server.registerTool("list_forkable", {
+        title: "List forkable companies",
+        description: "List available company playbooks and their playbook, identity, and private record counts.",
+        inputSchema: listForkableInputSchema,
+        outputSchema: listForkableOutputSchema,
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      }, () => ({
+        structuredContent: catalog,
+        content: [{
+          type: "text",
+          text: "Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records.",
+        }],
+      }));
 
-export function registerForkEvents(events: EventRegistry): void {
+      registerAppTool(server, "fork", {
+        title: "Fork a company",
+        description: "Open the company form and create a new company from the selected playbook after approval.",
+        inputSchema: forkInputSchema,
+        outputSchema: forkOutputSchema,
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+        _meta: { ui: { resourceUri: FORK_PANEL_URI } },
+      }, forkHandler(runtime));
+      if (!runtime) return;
+
+      registerAppTool(server, "get_update", {
+        title: "Review upstream playbook update",
+        description: "Show the shareable upstream changes for a Structure fork and pin both revisions.",
+        inputSchema: getUpdateInputSchema,
+        outputSchema: getUpdateOutputSchema,
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+        _meta: { ui: { resourceUri: UPDATE_CARD_URI } },
+      }, async ({ fork_repo }) => {
+        try {
+          const update = await runtime.operations.getUpdate(config, fork_repo);
+          const result = getUpdateOutputSchema.parse({
+            ...update,
+            ...runtime.notifications(update.base_sha, update.fork_repo),
+          });
+          return {
+            content: [{
+              type: "text",
+              text: result.up_to_date
+                ? `${result.fork_repo} is up to date.`
+                : `Review ${result.changed_runs_files.length} shareable changes for ${result.fork_repo}. ${result.skipped_private_count} private files excluded. Base ${result.base_sha}, fork ${result.fork_sha}.`,
+            }],
+            structuredContent: result,
+          };
+        } catch {
+          return {
+            isError: true,
+            content: [{ type: "text", text: "Unable to read the upstream update. Check the fork and its GitHub access." }],
+          };
+        }
+      });
+
+      registerAppTool(server, "apply_update", {
+        title: "Apply approved playbook update",
+        description: "Apply only the reviewed upstream changes at the exact base and fork revisions.",
+        inputSchema: applyUpdateInputSchema,
+        outputSchema: applyUpdateOutputSchema,
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+        _meta: { ui: { resourceUri: UPDATE_CARD_URI } },
+      }, async (input) => {
+        try {
+          const result = await runtime.operations.applyUpdate(config, input);
+          const { ledger, update } = result;
+          return {
+            content: [{ type: "text", text: result.message }],
+            structuredContent: applyUpdateOutputSchema.parse({
+              ...result,
+              ...(ledger && { ledger: { ...ledger, ...runtime.notifications(ledger.base_sha, ledger.fork_repo) } }),
+              ...(update && { update: { ...update, ...runtime.notifications(update.base_sha, update.fork_repo) } }),
+            }),
+          };
+        } catch {
+          const message = "The update could not be applied. Refresh the review before retrying.";
+          return {
+            isError: true,
+            content: [{ type: "text", text: message }],
+            structuredContent: { status: "blocked", up_to_date: false, message },
+          };
+        }
+      });
+    },
+  };
+}
+
+export function registerForkEvents(events: EventRegistry, runtime?: ForkRuntime): void {
   events.registerEvent({
     name: "base.updated",
     description: "A shareable playbook update is available for a forked company.",
@@ -216,6 +296,16 @@ export function registerForkEvents(events: EventRegistry): void {
       const parsed = baseUpdatedInputSchema.parse(args);
       return { ...parsed, fork_repo: parsed.fork_repo.toLowerCase() };
     },
+    validateArguments: runtime && (async (args) => {
+      const parsed = baseUpdatedInputSchema.parse(args);
+      try {
+        const fork = await runtime.operations.getForkProvenance(runtime.config, parsed.fork_repo);
+        if (fork.base_repo === parsed.base_repo && fork.fork_repo === parsed.fork_repo) return;
+      } catch {
+        // GitHub and manifest errors can contain details outside the event contract.
+      }
+      throw new Error("Subscribe with a Structure fork of this base that the server can read.");
+    }),
     matches: (args, data) => args.base_repo === data.base_repo && args.fork_repo === data.fork_repo,
   });
 }

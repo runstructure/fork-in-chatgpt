@@ -3,9 +3,21 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadConfig, type ServerConfig } from "./config.ts";
+import { DEMO_REHEARSAL_FORK } from "./demo/fixtures.ts";
+import { handleDemoTrigger } from "./demo/trigger.ts";
+import { deliverBaseUpdates } from "./events/base_updates.ts";
 import { EventRegistry } from "./events/registry.ts";
-import { forkPlugin, registerForkEvents } from "./extensions/fork_plugin.ts";
+import { createForkPlugin, registerForkEvents } from "./extensions/fork_plugin.ts";
 import { isForkBaseRepo } from "./fork/bases.ts";
+import { createFork } from "./fork/fork.ts";
+import { getBaseChanges } from "./fork/github_compare.ts";
+import { applyUpdate, getForkProvenance, getUpdate } from "./fork/update.ts";
+import {
+  FORK_CONFIRMATION_PATH,
+  ForkRuntime,
+  forkConfirmationInput,
+  type ForkOperations,
+} from "./fork_runtime.ts";
 import { verifyGitHubWebhookSignature } from "./github.ts";
 import {
   createStructureMcpServer,
@@ -21,6 +33,12 @@ export interface GitHubWebhookEvent {
 }
 
 export type GitHubWebhookListener = (evt: GitHubWebhookEvent) => Promise<void> | void;
+
+type DemoTrigger = (config: ServerConfig, body: unknown) => Promise<{
+  commit_sha: string;
+  commit_url: string;
+  status: "pushed" | "already_pushed";
+}>;
 
 export interface HostedMcpApp {
   server: http.Server;
@@ -87,17 +105,62 @@ function checkBearerAuth(req: IncomingMessage, expectedToken: string | null): bo
   return crypto.timingSafeEqual(actual, expected);
 }
 
+const PUSH_DEDUPE_TTL = 24 * 60 * 60_000;
+const PUSH_DEDUPE_LIMIT = 4096;
+
 export function createHostedMcpApp(
   config: ServerConfig,
-  options: { extensions?: McpServerExtension[] } = {},
+  options: {
+    extensions?: McpServerExtension[];
+    forkOperations?: ForkOperations;
+    demoTrigger?: DemoTrigger;
+  } = {},
 ): HostedMcpApp {
   const events = new EventRegistry(config.dataDir, {
     allowPrivateCallbacks: config.allowPrivateCallbacks,
   });
+  const runtime = options.forkOperations && new ForkRuntime(config, options.forkOperations);
   registerCoreEvents(events);
-  registerForkEvents(events);
+  registerForkEvents(events, runtime);
 
   const githubListeners: GitHubWebhookListener[] = [];
+  const deliveryHistory = new Map<string, number>();
+  const pendingDeliveries = new Set<Promise<void>>();
+
+  function isDuplicatePush(deliveryId: string, payload: Record<string, unknown>): boolean {
+    const now = Date.now();
+    for (const [key, expiry] of deliveryHistory) {
+      if (expiry > now) break;
+      deliveryHistory.delete(key);
+    }
+    const keys: string[] = [];
+    if (deliveryId !== "unknown") keys.push(`delivery:${deliveryId}`);
+    const repo = payload.repository as { full_name?: string } | undefined;
+    if (typeof repo?.full_name === "string" && typeof payload.after === "string" &&
+        typeof payload.ref === "string") {
+      keys.push(`commit:${repo.full_name.toLowerCase()}:${payload.ref}:${payload.after}`);
+    }
+    if (keys.some((key) => deliveryHistory.has(key))) return true;
+    for (const key of keys) deliveryHistory.set(key, now + PUSH_DEDUPE_TTL);
+    while (deliveryHistory.size > PUSH_DEDUPE_LIMIT) {
+      const oldest = deliveryHistory.keys().next().value;
+      if (!oldest) break;
+      deliveryHistory.delete(oldest);
+    }
+    return false;
+  }
+
+  function queueWebhookDelivery(event: GitHubWebhookEvent): void {
+    const task = new Promise<void>((resolve) => setImmediate(resolve)).then(async () => {
+      const deliveries = await Promise.allSettled(githubListeners.map(async (listen) => listen(event)));
+      const failed = deliveries.filter((delivery) => delivery.status === "rejected").length;
+      if (failed) console.error(`[webhooks] ${failed} GitHub webhook listeners failed`);
+    });
+    pendingDeliveries.add(task);
+    void task.then(() => pendingDeliveries.delete(task));
+  }
+
+  if (runtime) githubListeners.push(deliverBaseUpdates(events, runtime));
 
   // Default core listener: emit general-purpose `company.push` MCP events on GitHub pushes.
   githubListeners.push(async ({ event, payload }) => {
@@ -143,7 +206,7 @@ export function createHostedMcpApp(
       createStructureMcpServer({
         config,
         events,
-        extensions: [forkPlugin, ...(options.extensions ?? [])],
+        extensions: [createForkPlugin(runtime), ...(options.extensions ?? [])],
       }),
     {
       onerror: (err) => {
@@ -227,6 +290,52 @@ export function createHostedMcpApp(
       return;
     }
 
+    if (pathname === FORK_CONFIRMATION_PATH && req.method === "POST" && runtime) {
+      res.setHeader("Cache-Control", "no-store");
+      try {
+        const body: unknown = JSON.parse((await readRawBody(req, 8192)).toString("utf8"));
+        const parsed = forkConfirmationInput.safeParse(body);
+        if (!parsed.success) {
+          sendJson(res, 400, { status: "unavailable", message: "Enter all three fork details." });
+          return;
+        }
+        const pending = runtime.confirm(parsed.data.token, parsed.data.answers);
+        if (!pending) {
+          sendJson(res, 409, { status: "unavailable", message: "Open Fork again for a fresh form." });
+          return;
+        }
+        const result = await pending;
+        sendJson(res, result.status === "forked" ? 200 : 422, result);
+      } catch {
+        sendJson(res, 400, { status: "unavailable", message: "The fork form could not be read." });
+      }
+      return;
+    }
+
+    if (req.method === "POST" && config.demoTriggerToken &&
+        (pathname === "/demo/trigger" || pathname === "/demo/purge-subscription")) {
+      if (!checkBearerAuth(req, config.demoTriggerToken)) {
+        sendJson(res, 401, { error: "Unauthorized" });
+        return;
+      }
+      try {
+        const raw = (await readRawBody(req, 4096)).toString("utf8");
+        const body: unknown = raw ? JSON.parse(raw) : {};
+        if (pathname === "/demo/trigger" && options.demoTrigger) {
+          sendJson(res, 200, await options.demoTrigger(config, body));
+        } else if (pathname === "/demo/purge-subscription" &&
+            body && typeof body === "object" && "fork_repo" in body &&
+            body.fork_repo === DEMO_REHEARSAL_FORK) {
+          sendJson(res, 200, { removed: await events.store.removeFork(body.fork_repo) });
+        } else {
+          sendJson(res, 400, { error: "Unknown demo action or fork" });
+        }
+      } catch {
+        sendJson(res, 422, { error: "The demo action failed. Check the configured demo repository and token." });
+      }
+      return;
+    }
+
     if (pathname === "/webhooks/github" && req.method === "POST") {
       try {
         const rawBody = await readRawBody(req);
@@ -247,15 +356,19 @@ export function createHostedMcpApp(
         const deliveryId =
           (Array.isArray(deliveryHeader) ? deliveryHeader[0] : deliveryHeader) ?? "unknown";
 
-        const payload = JSON.parse(rawBody.toString("utf8")) as Record<string, unknown>;
-        for (const listener of githubListeners) {
-          await listener({ deliveryId, event, payload });
+        const payload: unknown = JSON.parse(rawBody.toString("utf8"));
+        if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+          sendJson(res, 400, { error: "Invalid GitHub webhook payload" });
+          return;
         }
-
+        const data = payload as Record<string, unknown>;
         sendJson(res, 202, { ok: true, deliveryId, event });
+        if (event !== "push" || (data.forced !== true && !isDuplicatePush(deliveryId, data))) {
+          queueWebhookDelivery({ deliveryId, event, payload: data });
+        }
       } catch (err) {
         const status = (err as { status?: number }).status ?? 400;
-        sendJson(res, status, { error: err instanceof Error ? err.message : "Bad request" });
+        sendJson(res, status, { error: "Invalid GitHub webhook request" });
       }
       return;
     }
@@ -275,6 +388,7 @@ export function createHostedMcpApp(
       await new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
       });
+      await Promise.allSettled(pendingDeliveries);
     },
   };
 }
@@ -286,7 +400,10 @@ const isDirectRun =
 
 if (isDirectRun) {
   const config = loadConfig();
-  const app = createHostedMcpApp(config);
+  const app = createHostedMcpApp(config, {
+    forkOperations: { createFork, getUpdate, applyUpdate, getBaseChanges, getForkProvenance },
+    demoTrigger: handleDemoTrigger,
+  });
 
   app.server.listen(config.port, config.host, () => {
     console.log(

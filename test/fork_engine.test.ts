@@ -67,6 +67,7 @@ const weekly = "routines/weekly-client-update.md";
 const edited = "routines/monday-schedule-audit.md";
 const privatePath = "departments/clients/records/private-patient.md";
 const typedPrivate = "departments/clients/private-client-file.md";
+const unchangedPrivate = "departments/clients/internal-form.md";
 const oak = "runstructure/oak-ridge-physio";
 
 test("fork and updates isolate history, route only approved content, and preserve local edits", async (t) => {
@@ -115,6 +116,7 @@ test("fork and updates isolate history, route only approved content, and preserv
   await write(source, "routines/mention.md", routine("Bright Smile Dental uses this rule."));
   await write(source, privatePath, "---\ntype: record\n---\nPrivate patient information\n");
   await write(source, typedPrivate, "---\ntype: meeting\n---\nPrivate comment\n");
+  await write(source, unchangedPrivate, "---\ntype: record\n---\nAn unchanged private form.\n");
   await fs.symlink("weekly-client-update.md", path.join(source, "routines/symlink.md"));
   const seed = commit(source);
   git(source, "tag", "seed-v1");
@@ -224,7 +226,7 @@ test("fork and updates isolate history, route only approved content, and preserv
   assert.equal(receipt.fork_repo, "runstructure/maple-vet-2");
   assert.equal(receipt.playbook_count, 5);
   assert.equal(receipt.identity_count, 5);
-  assert.equal(receipt.skipped_private_count, 3);
+  assert.equal(receipt.skipped_private_count, 4);
   assert.deepEqual(receipt.still_mentions_original, ["routines/mention.md"]);
   assert.equal(requests.filter((request) => request.startsWith("POST ")).length, 1);
   assert.equal((await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults)).fork_commit_sha, receipt.fork_commit_sha);
@@ -236,7 +238,7 @@ test("fork and updates isolate history, route only approved content, and preserv
   assert.match(git(destination, "show", "main:company/mission.md"), /^updated: \d{4}-\d{2}-\d{2}$/m);
   assert.ok(git(destination, "show", "main:structure.yml").includes("name: Maple Vet Clinic"));
   assert.ok(git(destination, "show", "main:AGENTS.md").includes("Compiled"));
-  assert.doesNotMatch(git(destination, "ls-tree", "-r", "--name-only", "main"), /private-patient|private-client-file|symlink/);
+  assert.doesNotMatch(git(destination, "ls-tree", "-r", "--name-only", "main"), /private-patient|private-client-file|internal-form|symlink/);
   assert.deepEqual(await getForkProvenance(config, oak), { base_repo: DEMO_BASE_REPO, base_commit: seed, fork_repo: oak });
   await assert.rejects(getForkProvenance(config, "runstructure/maple-vet"), /^Error: Could not verify the demo fork\.$/);
 
@@ -250,14 +252,15 @@ test("fork and updates isolate history, route only approved content, and preserv
 
   await write(source, weekly, routine("Open with the number that moved most."));
   await write(source, "routines/private-reference.md", routine(`Read ${privatePath}.`));
+  await write(source, "routines/other-reference.md", routine(`Read ${path.basename(unchangedPrivate)}.`));
   await write(source, edited, routine("Audit first thing Monday."));
   await write(source, typedPrivate, routine("This was previously private."));
   await write(source, "structure.yml", "version: 1\nname: New Upstream Name\n# Approved shared config\n");
   const baseHead = commit(source);
   git(source, "push", "-q", remote(DEMO_BASE_REPO), "main");
   const summary = await getBaseChanges(config, DEMO_BASE_REPO, seed, baseHead);
-  assert.equal(summary.base_files_pushed, 6);
-  assert.equal(summary.skipped_private_count, 3);
+  assert.equal(summary.base_files_pushed, 7);
+  assert.equal(summary.skipped_private_count, 4);
   assert.deepEqual(summary.changed_runs_files, [edited, weekly, "structure.yml"]);
   omitCompareChange = true;
   await assert.rejects(getBaseChanges(config, DEMO_BASE_REPO, seed, baseHead), /^Error: Could not inspect the upstream demo change\.$/);
@@ -267,7 +270,7 @@ test("fork and updates isolate history, route only approved content, and preserv
   assert.equal(updates.base_sha, baseHead);
   assert.equal(updates.fork_sha, receipt.fork_commit_sha);
   assert.ok(updates.changed_runs_files.find(({ path: file }) => file === weekly)?.diff_lines.includes("+ Open with the number that moved most."));
-  assert.doesNotMatch(JSON.stringify(updates), /private-patient|private-client-file|RAW PRIVATE|New Upstream Name|type: routine/);
+  assert.doesNotMatch(JSON.stringify(updates), /private-patient|private-client-file|internal-form|RAW PRIVATE|New Upstream Name|type: routine/);
 
   const local = path.join(root, "local");
   git(root, "clone", "-q", destination, local);
@@ -301,6 +304,7 @@ test("fork and updates isolate history, route only approved content, and preserv
   assert.ok(git(destination, "show", `main:${edited}`).includes("Keep Maple Vet’s local calendar."));
   assert.ok(git(destination, "show", `main:${weekly}`).includes("Open with the number that moved most."));
   assert.throws(() => git(destination, "show", "main:routines/private-reference.md"));
+  assert.throws(() => git(destination, "show", "main:routines/other-reference.md"));
   assert.ok(git(destination, "show", "main:structure.yml").includes("name: Maple Vet Clinic"));
   assert.equal((await applyUpdate(config, refreshedApproval)).status, "up_to_date");
   assert.equal(git(destination, "rev-list", "--count", "main").trim(), "3");

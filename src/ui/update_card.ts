@@ -266,9 +266,13 @@ refreshButton.addEventListener("click", async () => {
 });
 
 handleCardLinks(app, linkStatus);
-void app.connect().then(() => {
-  connected = true;
-  syncButtons();
-}).catch(() => {
-  status.textContent = "Couldn’t connect to ChatGPT.";
-});
+async function connect() {
+  try {
+    await app.connect();
+    connected = true;
+    syncButtons();
+  } catch {
+    status.textContent = "Couldn’t connect to ChatGPT.";
+  }
+}
+void connect();

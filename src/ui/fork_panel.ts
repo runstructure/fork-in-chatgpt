@@ -22,9 +22,8 @@ const forkTitles = {
 
 const confirmationSchema = z.strictObject({
   url: z.url({ protocol: /^https$/ }),
-  token: z.string().min(1),
+  token: z.string().regex(/^[\w-]{43}$/),
 });
-const forkToolResultSchema = forkOutputSchema.extend({ confirmation: z.unknown().optional() });
 type Confirmation = z.infer<typeof confirmationSchema>;
 
 const forkTitle = document.querySelector<HTMLHeadingElement>("#fork-title")!;
@@ -95,8 +94,10 @@ function renderResult(result: ForkOutput, nextConfirmation?: Confirmation) {
   const { status, message, receipt } = result;
   const completed = status === "forked";
   confirmation = completed ? undefined : nextConfirmation;
-  forkTitle.textContent = confirmation ? forkTitles.preview : forkTitles[status];
-  forkMessage.textContent = message;
+  forkTitle.textContent = confirmation ? "Fork a company" : forkTitles[status];
+  forkMessage.textContent = confirmation
+    ? "Confirm the client details to create a new repository from the playbook."
+    : message;
   previewDetails.open = false;
   previewDetails.hidden = completed;
   catalogPanel.hidden = completed;
@@ -114,16 +115,17 @@ app.ontoolinput = () => {
   forkMessage.textContent = "Waiting for the fork result…";
 };
 
-app.ontoolresult = ({ structuredContent, isError }) => {
+app.ontoolresult = ({ structuredContent, isError, _meta }) => {
   if (submitting || !receiptPanel.hidden) return;
 
-  const parsed = forkToolResultSchema.safeParse(structuredContent);
+  const parsed = forkOutputSchema.safeParse(structuredContent);
   if (!parsed.success || (parsed.data.status === "forked" && (isError || !parsed.data.receipt))) {
     renderResult({ status: "unavailable", message: "Couldn’t verify the fork result. Open Fork again to check." });
     return;
   }
 
-  const { confirmation: offered, ...result } = parsed.data;
+  const result = parsed.data;
+  const offered = _meta?.forkConfirmation;
   const nextConfirmation = readConfirmation(offered);
   renderResult(result, nextConfirmation);
   if (result.status !== "forked" && offered !== undefined && !nextConfirmation) {
@@ -182,7 +184,7 @@ previewForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({ token, answers: answers.data }),
     });
 
-    if (response.status === 401 || response.status === 403 || response.status === 410) {
+    if ([401, 403, 409, 410].includes(response.status)) {
       renderResult({ status: "unavailable", message: "This confirmation is no longer valid. Open Fork again for a fresh form." });
       return;
     }
@@ -202,11 +204,8 @@ previewForm.addEventListener("submit", async (event) => {
     forkTitle.focus();
   } catch {
     forkTitle.textContent = "Fork result could not be verified";
-    forkMessage.textContent = `Check whether a repository was created for ${answers.data.client_name} before trying again.`;
-    previewError.textContent = "The confirmation could not be verified. Open Fork again for a fresh form.";
-    confirmation = undefined;
-    formLabel.textContent = "Open preview form";
-    submitFork.textContent = "Preview fork";
+    forkMessage.textContent = `Retry with the same details to check the result for ${answers.data.client_name}.`;
+    submitFork.textContent = "Check fork result";
   } finally {
     submitting = false;
     formFields.disabled = false;
@@ -247,8 +246,12 @@ listButton.addEventListener("click", async () => {
 });
 
 handleCardLinks(app, linkStatus);
-void app.connect().then(() => {
-  listButton.disabled = false;
-}).catch(() => {
-  catalogStatus.textContent = "Couldn’t connect to ChatGPT.";
-});
+async function connect() {
+  try {
+    await app.connect();
+    listButton.disabled = false;
+  } catch {
+    catalogStatus.textContent = "Couldn’t connect to ChatGPT.";
+  }
+}
+void connect();

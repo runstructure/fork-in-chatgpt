@@ -7,9 +7,15 @@ import path from "node:path";
 import test from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { signStandardWebhook } from "../src/events/webhook.ts";
+import { DEMO_BASE_REPO } from "../src/fork/bases.ts";
+import { forkAnswerDefaults } from "../src/fork/types.ts";
+import type { ForkOperations } from "../src/fork_runtime.ts";
 import { createHostedMcpApp } from "../src/server.ts";
 
-async function startTestServer(overrides: Record<string, string> = {}) {
+async function startTestServer(
+  overrides: Record<string, string> = {},
+  options?: Parameters<typeof createHostedMcpApp>[1],
+) {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "structure-mcp-test-"));
   const config = loadConfig({
     ...process.env,
@@ -17,10 +23,11 @@ async function startTestServer(overrides: Record<string, string> = {}) {
     HOST: "127.0.0.1",
     DATA_DIR: dataDir,
     ALLOW_PRIVATE_CALLBACKS: "1",
+    GITHUB_TOKEN: "",
     GITHUB_WEBHOOK_SECRET: "test-gh-secret",
     ...overrides,
   });
-  const app = createHostedMcpApp(config);
+  const app = createHostedMcpApp(config, options);
   await new Promise<void>((resolve) => app.server.listen(0, "127.0.0.1", resolve));
   const addr = app.server.address();
   assert(addr && typeof addr === "object");
@@ -148,6 +155,7 @@ test("MCP Events subscribe (with verification challenge) -> GitHub push -> signe
 
   const verifications: Array<{ headers: http.IncomingHttpHeaders; rawBody: string }> = [];
   const received: Array<{ headers: http.IncomingHttpHeaders; rawBody: string }> = [];
+  const firstDelivery = Promise.withResolvers<void>();
   const callbackServer = http.createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c as Buffer);
@@ -163,6 +171,7 @@ test("MCP Events subscribe (with verification challenge) -> GitHub push -> signe
     received.push({ headers: req.headers, rawBody });
     res.statusCode = 200;
     res.end("ok");
+    firstDelivery.resolve();
   });
   await new Promise<void>((resolve) => callbackServer.listen(0, "127.0.0.1", resolve));
   const cbAddr = callbackServer.address();
@@ -259,6 +268,13 @@ test("MCP Events subscribe (with verification challenge) -> GitHub push -> signe
     assert.equal(goodWh.status, 202);
 
     // 4. Verify Standard Webhooks delivery & HMAC-SHA256 signature
+    await Promise.race([
+      firstDelivery.promise,
+      new Promise<void>((_, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Callback was not delivered")), 1500);
+        timeout.unref();
+      }),
+    ]);
     assert.equal(received.length, 1);
     const delivery = received[0];
     assert.equal(delivery.headers["x-mcp-subscription-id"], subscriptionId);
@@ -472,6 +488,205 @@ test("fork completes native MRTR and handles cancellation without side effects",
     assert.match(legacyCheck.text, /disabled for fork bases/);
   } finally {
     await cleanup();
+  }
+});
+
+function mockForkOperations(overrides: Partial<ForkOperations>): ForkOperations {
+  const unexpected = async () => { throw new Error("Unexpected fork operation"); };
+  return {
+    createFork: unexpected,
+    getUpdate: unexpected,
+    applyUpdate: unexpected,
+    getBaseChanges: unexpected,
+    getForkProvenance: unexpected,
+    ...overrides,
+  };
+}
+
+test("the app confirmation is private to the UI and creates one fork on explicit submit", async () => {
+  let writes = 0;
+  const forkOperations = mockForkOperations({
+    async createFork(_config, repo, answers) {
+      writes++;
+      assert.equal(repo, DEMO_BASE_REPO);
+      assert.deepEqual(answers, forkAnswerDefaults);
+      return {
+        base_repo: repo,
+        base_name: "Bright Smile Dental",
+        base_sha: "a".repeat(40),
+        fork_repo: "runstructure/maple-vet",
+        fork_url: "https://github.com/runstructure/maple-vet",
+        fork_commit_sha: "b".repeat(40),
+        client_name: answers.client_name,
+        playbook_count: 28,
+        identity_count: 5,
+        skipped_private_count: 6,
+        still_mentions_original: [],
+        check_errors: 0,
+        pack_ids: [],
+      };
+    },
+  });
+  const { baseUrl, cleanup } = await startTestServer({ GITHUB_TOKEN: "test" }, { forkOperations });
+  const version = "2026-07-28";
+  try {
+    const cancellation = await mcpPost(baseUrl, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "fork",
+        arguments: { base_repo: DEMO_BASE_REPO },
+        inputResponses: { fork_answers: { action: "cancel" } },
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": version,
+          "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+        },
+      },
+    }, { "MCP-Protocol-Version": version, "Mcp-Method": "tools/call", "Mcp-Name": "fork" });
+    const { result } = cancellation.json as {
+      result: {
+        structuredContent: Record<string, unknown>;
+        _meta: { forkConfirmation: { token: string; url: string } };
+        content: unknown[];
+      };
+    };
+    assert.equal(result.structuredContent.status, "cancelled");
+    const { token, url } = result._meta.forkConfirmation;
+    assert.equal(new URL(url).pathname, "/fork/confirm");
+    assert.doesNotMatch(JSON.stringify([result.structuredContent, result.content]), new RegExp(token));
+    assert.equal(writes, 0);
+
+    const confirm = (key: string, answers = forkAnswerDefaults) => fetch(`${baseUrl}/fork/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "null" },
+      body: JSON.stringify({ token: key, answers }),
+    });
+    assert.equal((await confirm("a".repeat(43))).status, 409);
+    assert.equal(writes, 0);
+
+    const responses = await Promise.all([confirm(token), confirm(token)]);
+    const results = await Promise.all(responses.map(async (response) => {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return response.json() as Promise<{ status: string }>;
+    }));
+    assert.equal(results[0].status, "forked");
+    assert.deepEqual(results[0], results[1]);
+    assert.equal((await confirm(token, { ...forkAnswerDefaults, client_name: "Different client" })).status, 409);
+    assert.equal(writes, 1);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("GitHub acknowledges before Compare and wakes each fork once with filtered data", async () => {
+  const baseSha = "b".repeat(40);
+  const privateSha = "c".repeat(40);
+  const beforeSha = "a".repeat(40);
+  const allowCompare = Promise.withResolvers<void>();
+  const compareStarted = Promise.withResolvers<void>();
+  const bothDelivered = Promise.withResolvers<void>();
+  const comparisons: string[] = [];
+  const deliveries: Array<{ headers: http.IncomingHttpHeaders; body: string }> = [];
+  const signingSecret = `whsec_${crypto.randomBytes(32).toString("base64")}`;
+  const forkOperations = mockForkOperations({
+    async getBaseChanges(_config, repo, before, after) {
+      assert.equal(repo, DEMO_BASE_REPO);
+      assert.equal(before, beforeSha);
+      comparisons.push(after);
+      compareStarted.resolve();
+      await allowCompare.promise;
+      return {
+        base_files_pushed: after === privateSha ? 1 : 2,
+        skipped_private_count: 1,
+        compare_url: `https://github.com/${repo}/compare/${before}...${after}`,
+        commit_url: `https://github.com/${repo}/commit/${after}`,
+        changed_runs_files: after === privateSha ? [] : ["routines/weekly-client-update.md"],
+      };
+    },
+  });
+  const { app, baseUrl, cleanup } = await startTestServer({}, { forkOperations });
+  const callback = http.createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    deliveries.push({ headers: req.headers, body: Buffer.concat(chunks).toString("utf8") });
+    res.end("ok");
+    if (deliveries.length === 2) bothDelivered.resolve();
+  });
+  await new Promise<void>((resolve) => callback.listen(0, "127.0.0.1", resolve));
+  const addr = callback.address();
+  assert(addr && typeof addr === "object");
+  const callbackUrl = `http://127.0.0.1:${addr.port}/events`;
+  const forks = ["runstructure/maple-vet", "runstructure/oak-ridge-physio"];
+  const sendPush = (deliveryId: string, after: string, forced = false) => {
+    const body = JSON.stringify({
+      before: beforeSha,
+      after,
+      forced,
+      ref: "refs/heads/main",
+      repository: { full_name: DEMO_BASE_REPO, default_branch: "main" },
+      commits: [{ message: "Synthetic sensitive message", added: ["records/synthetic.md"] }],
+    });
+    return fetch(`${baseUrl}/webhooks/github`, {
+      method: "POST",
+      headers: {
+        "X-GitHub-Event": "push",
+        "X-GitHub-Delivery": deliveryId,
+        "X-Hub-Signature-256": `sha256=${crypto.createHmac("sha256", "test-gh-secret").update(body).digest("hex")}`,
+      },
+      body,
+      signal: AbortSignal.timeout(1500),
+    });
+  };
+  try {
+    await Promise.all(forks.map((repo, index) => app.events.store.add({
+      id: `test-${index}`,
+      eventName: "base.updated",
+      arguments: { base_repo: DEMO_BASE_REPO, fork_repo: repo },
+      callbackUrl,
+      secret: signingSecret,
+      createdAt: new Date().toISOString(),
+      expiresAt: null,
+    })));
+
+    assert.equal((await sendPush("original", baseSha)).status, 202);
+    await compareStarted.promise;
+    assert.equal(deliveries.length, 0);
+    assert.equal((await sendPush("original", "d".repeat(40))).status, 202);
+    assert.equal((await sendPush("redelivery", baseSha)).status, 202);
+    assert.equal((await sendPush("reset", "e".repeat(40), true)).status, 202);
+    allowCompare.resolve();
+    await Promise.race([
+      bothDelivered.promise,
+      new Promise<void>((_, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Fork callbacks not delivered")), 1500);
+        timeout.unref();
+      }),
+    ]);
+    assert.equal((await sendPush("private", privateSha)).status, 202);
+  } finally {
+    allowCompare.resolve();
+    await cleanup();
+    await new Promise<void>((resolve) => callback.close(() => resolve()));
+  }
+  assert.deepEqual(comparisons, [baseSha, privateSha]);
+  assert.equal(deliveries.length, 2);
+  assert.deepEqual(deliveries.map(({ body }) => JSON.parse(body).data.fork_repo).sort(), forks);
+  for (const { body, headers } of deliveries) {
+    const payload = JSON.parse(body);
+    const { data } = payload;
+    assert.equal(payload.name, "base.updated");
+    assert.equal(data.base_files_pushed, 2);
+    assert.equal(data.skipped_private_count, 1);
+    assert.equal(data.forks_notified_count, 2);
+    assert.deepEqual(data.other_forks_notified, forks.filter((repo) => repo !== data.fork_repo));
+    assert.deepEqual(data.changed_runs_files, ["routines/weekly-client-update.md"]);
+    assert.equal(data.commit_url, `https://github.com/${DEMO_BASE_REPO}/commit/${baseSha}`);
+    assert.doesNotMatch(body, /Synthetic sensitive message|records\/synthetic\.md|commit_messages/);
+    assert.equal(headers["webhook-signature"], signStandardWebhook(
+      signingSecret, String(headers["webhook-id"]), Number(headers["webhook-timestamp"]), body,
+    ));
   }
 });
 
