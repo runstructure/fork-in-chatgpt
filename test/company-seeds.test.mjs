@@ -135,9 +135,11 @@ test("catalog seed pins produce checked fresh-root forks through local Git remot
       const blank = base.start === "blank";
       const department = slug === "sundial" ? "engineering" : slug === "alder-advisory" ? "advisory" : "guest-services";
       const upstreamFile = project ? "operations/fixture-shareable-update.md" : `departments/${department}/routines/fixture-shareable-update.md`;
-      const upstreamRecord = project ? "machines/records/fixture-upstream-update.md" : `departments/${department}/records/fixture-upstream-update.md`;
+      const upstreamRecord = project ? "records/fixture-upstream-update.md" : `departments/${department}/records/fixture-upstream-update.md`;
       let upstreamSha = sha;
       if (!blank) {
+        mkdirSync(path.dirname(path.join(dir, upstreamFile)), { recursive: true });
+        mkdirSync(path.dirname(path.join(dir, upstreamRecord)), { recursive: true });
         writeFileSync(path.join(dir, upstreamFile), `---\ntype: ${project ? "canon" : "routine"}\nstatus: draft\nowner: owner\nupdated: 2026-12-10\n---\n\n# Fixture Update\n\nReview recent outcome trends.\n`);
         writeFileSync(path.join(dir, upstreamRecord), "---\ntype: record\n---\n\nMarker: PRIVATE-UPSTREAM-FIXTURE.\n");
         git(dir, "add", upstreamFile, upstreamRecord);
@@ -172,7 +174,7 @@ test("catalog seed pins produce checked fresh-root forks through local Git remot
       const excluded = seedPaths.filter((file) => !forkPaths.includes(file));
       assert.equal(excluded.length, receipt.skipped_private_count);
       assert.ok(excluded.every((file) => /\/fixture-/.test(file)));
-      if (!blank) assert.ok(excluded.some((file) => file.includes("/records/")));
+      if (!blank) assert.ok(excluded.some((file) => file.split("/").includes("records")));
       assert.throws(() => git(destination, "grep", "-n", "PRIVATE-", "main"), { status: 1 });
       assert.ok(!forkPaths.includes(upstreamFile));
       for (const file of project ? ["README.md", "AGENTS.custom.md"] : IDENTITY_FILES) {
@@ -184,6 +186,11 @@ test("catalog seed pins produce checked fresh-root forks through local Git remot
         assert.ok(forkPaths.includes("decisions.md"));
         assert.ok(forkPaths.includes("memory/README.md"));
         assert.ok(!forkPaths.some((file) => file.startsWith("company/")));
+        const overview = git(destination, "show", "main:README.md");
+        for (const [label, file] of base.readmeLinks) {
+          assert.ok(forkPaths.includes(file));
+          assert.ok(overview.includes(`[${label}](${file})`));
+        }
       }
       assert.equal(parse(git(destination, "show", "main:structure.yml")).name, answers.client_name);
       const manifest = JSON.parse(git(destination, "show", `main:${MANIFEST_PATH}`));

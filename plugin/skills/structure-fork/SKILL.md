@@ -5,7 +5,7 @@ description: Use to start a company or project, browse or fork Structure templat
 
 # Structure Fork
 
-- When the user wants to start a company or project, call `genesis.open` with `kind` set to `company` or `project`. Offer the blank scaffold or a relevant template. AI Device Fleet covers equipment inventory, shared services, and maintenance handoffs. Use the app’s explicit **Create company**, **Create project**, or **Create fork** action.
+- When the user wants to start a company or project, call `genesis.open` with `kind` set to `company` or `project`. Offer the blank scaffold or a relevant template. AI Device Fleet covers equipment and services. Consulting Engagement covers one client assignment from scope through handoff. Research Sprint turns one question into a decision brief. Use the app’s explicit **Create company**, **Create project**, or **Create fork** action.
 - For Company Explore, direct the user to Structure in the sidebar. In chat, call `list_forkable` and use a returned forkable `base_repo`. `explore.open` is the app-only entrypoint.
 - When the user chooses a company template and asks to fork it, call `fork` with that `base_repo`. Let them review the details and select **Create fork** in the card. Once the receipt confirms the fork, point them to **Open repository on GitHub**.
 - Help the user choose an optional pack when they want more workflows. Go-to-market (`gtm-outbound`) adds outbound campaign review. Referral Partners (`referral-partners`) adds partner handoffs. Team Onboarding (`team-onboarding`) adds first-week routines for new hires. Use `install_pack` with their fork and the selected pack ID after they approve each installation. Report the resulting operating file count and check result.

@@ -33,7 +33,10 @@ const confirmationSchema = z.strictObject({
 });
 type Confirmation = z.infer<typeof confirmationSchema>;
 
-export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true } = {}) {
+export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true, onReceipt }: {
+  showCatalog?: boolean;
+  onReceipt?: (receipt: ForkReceipt) => void;
+} = {}) {
   const forkHeader = root.querySelector<HTMLElement>("#fork-header")!;
   const forkTitle = root.querySelector<HTMLHeadingElement>("#fork-title")!;
   const forkMessage = root.querySelector<HTMLParagraphElement>("#fork-message")!;
@@ -173,6 +176,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     packPanel.hidden = base?.kind === "project" || (!packsInstalled && errors !== 0);
     packStatus.textContent = "";
     syncPackButtons();
+    onReceipt?.(receipt);
   }
 
   function renderResult(result: ForkOutput, nextConfirmation?: Confirmation, canReview = result.status === "cancelled") {
@@ -496,5 +500,11 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     packStatus.textContent = "Couldn’t connect to ChatGPT to install packs.";
   }
 
-  return { receiveInput, receiveResult, receiveCancellation, openDetails, connectionReady, connectionFailed };
+  function openReceipt(receipt: ForkReceipt) {
+    selectedBase = undefined;
+    renderResult({ status: "forked", receipt, message: `Existing repository · ${receipt.fork_repo}` });
+    forkTitle.focus();
+  }
+
+  return { receiveInput, receiveResult, receiveCancellation, openDetails, openReceipt, connectionReady, connectionFailed };
 }

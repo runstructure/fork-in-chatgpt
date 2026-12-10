@@ -258,7 +258,7 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   assert.deepEqual(confirmations, []);
   assert.deepEqual(calls, [{ name: "fork", args: { base_repo: DEMO_BASE_REPO } }]);
   assert.deepEqual(messages, []);
-  await frame.getByRole("button", { name: "Back to templates" }).click();
+  await frame.getByRole("button", { name: "Back to Explore" }).click();
   assert.equal(await search.inputValue(), "bright dental");
 });
 
@@ -294,29 +294,38 @@ test("each new gallery card keeps its selected seed through review and creation"
     assert.equal(await frame.locator("#playbook-count").textContent(), String(base.counts.playbook_count));
     assert.deepEqual(writes[index], { repo: base.repo, seed: base.seedSha, answers });
     assert.equal(confirmations[index].intent, "create-fork");
-    await frame.getByRole("button", { name: "Back to templates" }).click();
+    await frame.getByRole("button", { name: "Back to Explore" }).click();
     assert.equal(await button.evaluate((element) => element.ownerDocument.activeElement === element), true);
   }
   assert.deepEqual(calls, bases.map((base) => ({ name: "fork", args: { base_repo: base.repo } })));
 });
 
-test("Genesis offers blank projects and the Fleet template in a project-only view", async (t) => {
+test("Genesis separates blank starters, project templates, and opened repositories", async (t) => {
   const writes = [];
   const fixture = await startFixture(t, {
     async createFork(_config, repo, answers, sha) {
       writes.push({ repo, answers });
       const base = forkBases.find((entry) => entry.repo === repo);
+      const forkRepo = `runstructure/${answers.client_name.toLowerCase().replaceAll(" ", "-")}`;
       return { reused: false, receipt: {
         ...receipt, base_repo: repo, base_name: base.name, base_sha: sha, seed_sha: sha, client_name: answers.client_name,
+        fork_repo: forkRepo, fork_url: `https://github.com/${forkRepo}`,
         playbook_count: base.counts.playbook_count, identity_count: base.counts.identity_count, skipped_private_count: base.counts.private_count,
       } };
     },
   });
-  const { frame, confirmations } = await openCard(t, fixture, "genesis.open", { kind: "project" });
+  const { frame, confirmations, calls } = await openCard(t, fixture, "genesis.open", { kind: "project" });
   await frame.getByRole("heading", { name: "Start a project", exact: true }).waitFor();
   assert.equal(await frame.getByRole("heading", { name: "Company templates" }).count(), 0);
   assert.equal(await frame.getByRole("heading", { name: "Optional workflow packs" }).count(), 0);
-  await frame.getByRole("button", { name: "Start a project from scratch" }).click();
+  const starters = frame.getByRole("region", { name: "Start from scratch" });
+  const templates = frame.getByRole("region", { name: "Project templates" });
+  const recent = frame.getByRole("region", { name: "Repositories opened here" });
+  assert.equal(await recent.count(), 0);
+  await templates.getByRole("button", { name: "Use Consulting Engagement template" }).waitFor();
+  await templates.getByRole("button", { name: "Use Research Sprint template" }).waitFor();
+  assert.equal(await templates.getByRole("button", { name: "Start a project from scratch" }).count(), 0);
+  await starters.getByRole("button", { name: "Start a project from scratch" }).click();
   const projectName = frame.getByRole("textbox", { name: "Project name" });
   await projectName.waitFor();
   assert.equal(await projectName.inputValue(), "");
@@ -332,8 +341,13 @@ test("Genesis offers blank projects and the Fleet template in a project-only vie
   assert.equal(writes[0].repo, "runstructure/project-starter");
   assert.equal(await frame.getByRole("button", { name: "Check for updates" }).count(), 0);
 
-  await frame.getByRole("button", { name: "Back to templates" }).click();
-  await frame.getByRole("button", { name: "Use AI Device Fleet template" }).click();
+  await frame.getByRole("button", { name: "Back to Explore" }).click();
+  await recent.getByRole("button", { name: "Open Ridge Project receipt" }).click();
+  await frame.getByRole("heading", { name: "Ridge Project", exact: true }).waitFor();
+  assert.equal(confirmations.length, 1);
+  assert.deepEqual(calls.map(({ name }) => name), ["fork"]);
+  await frame.getByRole("button", { name: "Back to Explore" }).click();
+  await templates.getByRole("button", { name: "Use AI Device Fleet template" }).click();
   await projectName.waitFor();
   assert.equal(await projectName.inputValue(), "Harbor AI Lab");
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
@@ -344,6 +358,9 @@ test("Genesis offers blank projects and the Fleet template in a project-only vie
   await frame.getByRole("button", { name: "Check for updates" }).waitFor();
   assert.equal(writes[1].repo, "runstructure/ai-device-fleet");
   assert.equal(confirmations.length, 2);
+  await frame.getByRole("button", { name: "Back to Explore" }).click();
+  await recent.getByRole("button", { name: "Open Harbor AI Lab receipt" }).waitFor();
+  await recent.getByRole("button", { name: "Open Ridge Project receipt" }).waitFor();
 });
 
 test("the gallery pack waits for a valid destination and displays the install receipt", async (t) => {

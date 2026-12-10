@@ -1,0 +1,9 @@
+version: 1
+name: Consulting Engagement
+maintainer: owner
+gating:
+  conventions.md: owner
+  decisions.md: open
+  memory/: open
+defaults:
+  runner: codex-cli

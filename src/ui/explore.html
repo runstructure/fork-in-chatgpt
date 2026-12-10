@@ -15,9 +15,17 @@
         </header>
         <div class="flow explore-search">
           <label for="explore-search">Search templates and packs</label>
-          <input id="explore-search" type="search" placeholder="Try dental, fleet, or outbound" autocomplete="off" aria-controls="explore-companies explore-projects explore-packs">
+          <input id="explore-search" type="search" placeholder="Try consulting, fleet, or outbound" autocomplete="off" aria-controls="explore-starters explore-companies explore-projects explore-packs explore-repositories">
         </div>
         <p id="gallery-status" class="muted" role="status">Loading companies…</p>
+        <section id="explore-repositories" class="stack" aria-labelledby="repositories-title" hidden>
+          <h2 id="repositories-title">Repositories opened here</h2>
+          <div id="recent-repositories" class="stack"></div>
+        </section>
+        <section id="explore-starters" class="stack" aria-labelledby="starters-title" hidden>
+          <h2 id="starters-title">Start from scratch</h2>
+          <div id="starters-gallery" class="explore-gallery"></div>
+        </section>
         <section id="explore-companies" class="stack" aria-labelledby="templates-title" hidden>
           <h2 id="templates-title">Company templates</h2>
           <div id="gallery" class="explore-gallery"></div>
@@ -32,7 +40,7 @@
       <section id="fork-panel" class="surface" aria-labelledby="fork-title" hidden>
         <div class="flow">
           <fieldset id="fork-navigation" class="row" aria-label="Fork navigation">
-            <button id="back-to-explore" class="action text-action" type="button">Back to templates</button>
+            <button id="back-to-explore" class="action text-action" type="button">Back to Explore</button>
             <button id="fork-in-chat" class="action" type="button" hidden>Open in new chat</button>
           </fieldset>
           <p id="fork-status" role="status"></p>

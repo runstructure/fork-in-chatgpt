@@ -85,6 +85,16 @@ const sampleAnswers: Record<ForkBase["repo"], ForkAnswers> = {
     owner_and_voice: "Fleet operator · Record changes and verify service health",
     about: "Manage local AI workstations, shared CI, and maintenance handoffs for a small team.",
   },
+  "runstructure/consulting-engagement": {
+    client_name: "Cedarline Capacity Review",
+    owner_and_voice: "Engagement lead · Concise and evidence-led",
+    about: "Help a fictional service team decide how to handle seasonal demand while keeping delivery predictable.",
+  },
+  "runstructure/research-sprint": {
+    client_name: "Intake Workflow Research",
+    owner_and_voice: "Research lead · Cite sources and state uncertainty",
+    about: "Find which changes would make intake easier for a fictional team before it commits to a redesign.",
+  },
   "runstructure/company-starter": { client_name: "", owner_and_voice: "", about: "" },
   "runstructure/project-starter": { client_name: "", owner_and_voice: "", about: "" },
 };

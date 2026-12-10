@@ -61,7 +61,7 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
       const answers = { client_name, owner_and_voice, about };
       const date = forkedAt.slice(0, 10);
       const identity: Record<string, string> = base.kind === "project"
-        ? newProjectIdentity(answers)
+        ? newProjectIdentity(answers, base.readmeLinks)
         : newIdentity(answers, date, legacyBase ? "Practice Owner" : "Company Owner");
       const resetPaths = new Set<string>();
       const privatePaths = new Set<string>();

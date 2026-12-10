@@ -12,6 +12,8 @@ Each seed uses a lightweight `refs/tags/seed-v1` tag at the listed commit. Count
 | `runstructure/alder-advisory` | `76323e06d0d989d89dcef305f011652ecbe066f7` | 31 | 5 | 3 |
 | `runstructure/tideglass-hospitality` | `bceaad1a8fff30d193c06096733d5002ee8470a8` | 31 | 5 | 3 |
 | `runstructure/ai-device-fleet` | `c1a7f8542618ce4a32e77c006b917ec4338fbdb8` | 8 | 2 | 1 |
+| `runstructure/consulting-engagement` | `d9078c78493114e5be5e1ae7c15ad895dccd59c0` | 9 | 2 | 1 |
+| `runstructure/research-sprint` | `0035d32f8fbf132361b0ad5f8f1cbc0ef19766ee` | 7 | 2 | 1 |
 | `runstructure/company-starter` | `be2d8c7b03551656d967eca1d708b8740a054753` | 1 | 5 | 0 |
 | `runstructure/project-starter` | `9696994dc80a1695cb0f44ab262b3fd5188c407d` | 2 | 2 | 0 |
 
@@ -34,7 +36,7 @@ npm run prepare:seeds -- "$seed_root"
 Compare the output of `prepare:seeds` with the table. For first publication, create a private empty repository under `runstructure` and publish `main` and the tag directly from the prepared seed directory:
 
 ```sh
-for slug in sundial alder-advisory tideglass-hospitality ai-device-fleet company-starter project-starter; do
+for slug in sundial alder-advisory tideglass-hospitality ai-device-fleet company-starter project-starter consulting-engagement research-sprint; do
   gh repo create "runstructure/$slug" --private || break
   git -C "$seed_root/$slug" push "https://github.com/runstructure/$slug.git" refs/heads/main refs/tags/seed-v1 || break
   git ls-remote "https://github.com/runstructure/$slug.git" refs/heads/main refs/tags/seed-v1 || break
@@ -48,4 +50,4 @@ If any name already exists, inspect the repository and its refs with the org mai
 1. After verifying the refs and hosted credential, build and test the integrated source revision. Fetch `heroku-mcp/main`, create a deploy commit from the tested source tree with the current Heroku tip and source commit as parents, then push that commit to `heroku-mcp/main`.
 2. Run `npm run check:live` from the tested build. It verifies the hosted health response, MCP tool bindings, and bundled card contents.
 3. Refresh the Structure plugin tools in Work and open a fresh Company Explore. Verify that Sundial, Alder Advisory, and Tideglass Hospitality each show **Use template** with the counts above. Open a new base and verify the displayed seed, three client fields, **Review details**, and the separate **Create fork** action. Verify that Bright Smile still opens with the Maple Vet defaults. Build the private plugin ZIP with `python3 scripts/build-plugin.py`.
-4. In Work, send “I want to start a project.” Genesis should offer **AI Device Fleet** and **Start a project from scratch**. The Fleet template rewrites the project overview and working agreements, creates a fresh decision log, and leaves the synthetic private inventory record behind.
+4. In Work, send “I want to start a project.” Genesis should show **Start from scratch** separately from **Project templates**, including AI Device Fleet, Consulting Engagement, and Research Sprint. The project overview and working agreements are rewritten, the decision log starts fresh, and private records are excluded. After creating a project, **Repositories opened here** can reopen its receipt in the same Explore view.

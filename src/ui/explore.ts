@@ -3,12 +3,14 @@ import { OpenAIExtensions } from "@openai/mcp-extensions/app";
 import "@openai/mcp-extensions/app/styles.css";
 import "./cards.css";
 import "./explore.css";
+import { findForkBase } from "../fork/bases.ts";
 import {
   exploreOpenOutputSchema,
   genesisOpenOutputSchema,
   listForkableOutputSchema,
   type ExploreOpenOutput,
   type ForkBaseReference,
+  type ForkReceipt,
   type ForkableEntry,
 } from "../fork/types.ts";
 import { mountExplorePack } from "./explore_pack.ts";
@@ -17,6 +19,10 @@ import { mountForkPanel } from "./fork_panel_view.ts";
 const gallery = document.querySelector<HTMLDivElement>("#gallery")!;
 const projectGallery = document.querySelector<HTMLDivElement>("#projects-gallery")!;
 const projectsSection = document.querySelector<HTMLElement>("#explore-projects")!;
+const startersGallery = document.querySelector<HTMLDivElement>("#starters-gallery")!;
+const startersSection = document.querySelector<HTMLElement>("#explore-starters")!;
+const repositories = document.querySelector<HTMLDivElement>("#recent-repositories")!;
+const repositoriesSection = document.querySelector<HTMLElement>("#explore-repositories")!;
 const explore = document.querySelector<HTMLElement>("#company-explore")!;
 const exploreTitle = document.querySelector<HTMLHeadingElement>("#explore-title")!;
 const exploreIntro = document.querySelector<HTMLParagraphElement>("#explore-intro")!;
@@ -37,29 +43,37 @@ const app = new App(
   { availableDisplayModes: ["inline", "fullscreen"] },
 );
 const openaiExtensions = new OpenAIExtensions(app);
-const panel = mountForkPanel(app, forkPanel, { showCatalog: false });
+const panel = mountForkPanel(app, forkPanel, { showCatalog: false, onReceipt: rememberReceipt });
 const pack = mountExplorePack(app, packsSection);
 
 let connected = false;
 let receivedCatalog = false;
 let fallbackTimer: number | undefined;
-let selection: { base: ForkBaseReference; button: HTMLButtonElement } | undefined;
+let selectedBase: ForkBaseReference | undefined;
+let returnFocus: HTMLButtonElement | undefined;
 let catalogEntries: ForkableEntry[] = [];
 let startKind: ForkBaseReference["kind"] | undefined;
+const openedReceipts = new Map<string, ForkReceipt>();
+
+function showForkPanel(button: HTMLButtonElement) {
+  returnFocus = button;
+  forkStatus.textContent = "";
+  explore.hidden = true;
+  forkPanel.hidden = false;
+}
 
 function openFork(base: ForkBaseReference, button: HTMLButtonElement) {
   if (!connected || !forkPanel.hidden) return;
 
-  selection = { base, button };
-  forkStatus.textContent = "";
-  explore.hidden = true;
-  forkPanel.hidden = false;
+  selectedBase = base;
+  showForkPanel(button);
   void panel.openDetails(base);
 }
 
 backToExplore.addEventListener("click", () => {
-  const button = selection?.button;
-  selection = undefined;
+  const button = returnFocus;
+  returnFocus = undefined;
+  selectedBase = undefined;
   forkPanel.hidden = true;
   explore.hidden = false;
   (button?.isConnected ? button : search).focus();
@@ -67,8 +81,8 @@ backToExplore.addEventListener("click", () => {
 
 forkInChat.addEventListener("click", async () => {
   const message = openaiExtensions.message;
-  if (!selection || !message || forkNavigation.disabled) return;
-  const { base_name: name, base_repo: repo } = selection.base;
+  if (!selectedBase || !message || forkNavigation.disabled) return;
+  const { base_name: name, base_repo: repo } = selectedBase;
   forkNavigation.disabled = true;
   forkInChat.textContent = "Sending…";
   forkStatus.className = "";
@@ -90,6 +104,52 @@ forkInChat.addEventListener("click", async () => {
     forkNavigation.disabled = false;
   }
 });
+
+function queryTerms() {
+  return search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+function renderRepositories(terms: string[]) {
+  const rows = [...openedReceipts.values()].reverse().flatMap((receipt) => {
+    const base = findForkBase(receipt.base_repo);
+    if (startKind && startKind !== base?.kind) return [];
+    const text = `${receipt.client_name} ${receipt.fork_repo} ${base?.name ?? ""} ${base?.description ?? ""}`.toLowerCase();
+    if (!terms.every((term) => text.includes(term))) return [];
+
+    const card = document.createElement("article");
+    card.className = "row recent-repository";
+    const info = document.createElement("div");
+    info.className = "flow";
+    const name = document.createElement("h3");
+    name.textContent = receipt.client_name;
+    const repo = document.createElement("p");
+    repo.className = "mono muted";
+    repo.textContent = receipt.fork_repo;
+    info.append(name, repo);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "action";
+    button.textContent = "Open receipt";
+    button.setAttribute("aria-label", `Open ${receipt.client_name} receipt`);
+    button.addEventListener("click", () => {
+      if (!connected || !forkPanel.hidden) return;
+      showForkPanel(button);
+      panel.openReceipt(receipt);
+    });
+    card.append(info, button);
+    return [card];
+  });
+  repositories.replaceChildren(...rows);
+  repositoriesSection.hidden = rows.length === 0;
+}
+
+function rememberReceipt(receipt: ForkReceipt) {
+  const previous = openedReceipts.get(receipt.fork_repo);
+  if (previous === receipt) return;
+  openedReceipts.delete(receipt.fork_repo);
+  openedReceipts.set(receipt.fork_repo, receipt);
+  renderRepositories(queryTerms());
+}
 
 function renderCard(entry: ForkableEntry) {
   const forkable = entry.availability === "forkable";
@@ -136,19 +196,23 @@ function renderSearchResults() {
   const packMatches = startKind !== "project" && pack.setQuery(query);
   if (startKind === "project") packsSection.hidden = true;
 
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = queryTerms();
   const visibleEntries = catalogEntries.filter(({ name, description }) => {
     const searchable = `${name} ${description}`.toLowerCase();
     return terms.every((term) => searchable.includes(term));
   });
-  const projects = visibleEntries.filter((entry) => entry.availability === "forkable" && entry.kind === "project");
-  const companies = visibleEntries.filter((entry) => entry.availability === "preview" || entry.kind === "company");
+  const starters = visibleEntries.filter((entry) => entry.availability === "forkable" && entry.start === "blank");
+  const projects = visibleEntries.filter((entry) => entry.availability === "forkable" && entry.kind === "project" && entry.start === "template");
+  const companies = visibleEntries.filter((entry) => entry.availability === "preview" || (entry.kind === "company" && entry.start === "template"));
   gallery.replaceChildren(...companies.map(renderCard));
   projectGallery.replaceChildren(...projects.map(renderCard));
+  startersGallery.replaceChildren(...starters.map(renderCard));
   companiesSection.hidden = companies.length === 0;
   projectsSection.hidden = projects.length === 0;
-  searchStatus.textContent = terms.length && companiesSection.hidden && projectsSection.hidden && !packMatches
-    ? "No templates or packs match your search."
+  startersSection.hidden = starters.length === 0;
+  renderRepositories(terms);
+  searchStatus.textContent = terms.length && companiesSection.hidden && projectsSection.hidden && startersSection.hidden && repositoriesSection.hidden && !packMatches
+    ? "No matches found."
     : "";
 }
 

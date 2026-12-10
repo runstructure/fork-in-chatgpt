@@ -10,9 +10,11 @@ export const IDENTITY_FILES = [
   "company/voices/company.md",
 ] as const;
 
-export function newProjectIdentity(answers: ForkAnswers): Record<string, string> {
+export function newProjectIdentity(answers: ForkAnswers, startLinks: readonly (readonly [string, string])[]): Record<string, string> {
+  const links = [...startLinks, ["Conventions", "conventions.md"], ["Decisions", "decisions.md"]]
+    .map(([label, file]) => `- [${label}](${file})`).join("\n");
   return {
-    "README.md": `# ${answers.client_name}\n\n${answers.about}\n\n## Start here\n\n- [Conventions](conventions.md)\n- [Decisions](decisions.md)\n`,
+    "README.md": `# ${answers.client_name}\n\n${answers.about}\n\n## Start here\n\n${links}\n`,
     "AGENTS.custom.md": `# Project working agreements\n\n${answers.owner_and_voice}\n`,
   };
 }
