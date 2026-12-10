@@ -5,12 +5,34 @@
 From the repository root, run `python3 scripts/build-plugin.py`. Import
 `dist/structure-fork.zip` as a private plugin in ChatGPT. Its development
 connection is Streamable HTTP at `https://mcp.runstructure.com/mcp` with
-authentication set to **None**. Open **Company Explore** from the sidebar, or
-choose **Try now** on the plugin page and send “Show me the company playbooks I
-can fork.” Both open the gallery with the **Fork** action on Bright Smile Dental.
-Select **Fork** to review the prefilled client details in the gallery. Select
-**Create fork** to create the company and show its receipt. **Open in new chat**
-is available in clients that support the handoff.
+authentication set to **None**.
+
+1. In desktop Work, open **⋯ → Company Explore**. If the launcher is missing,
+   open the installed plugin and choose **Manage → Refresh tools**, then reopen
+   the sidebar menu.
+2. Select **Fork** on Bright Smile Dental. If Work opens a fork chat, use
+   **Review client details** on the card when shown. Check the client name,
+   owner and voice, and company description. Leave **Create fork** pending for
+   a read-only install check.
+3. To verify the starter prompt, choose **Try now** and send “Show me the
+   company playbooks I can fork.” Bright Smile Dental is forkable and shows
+   28 playbook files, 5 identity files, and 6 private records. Sundial and
+   Alder Advisory are previews.
+
+## One-minute recording
+
+| Time | Show |
+| --- | --- |
+| 0:00–0:10 | Open Company Explore and point to Bright Smile Dental’s three file counts. Explain that we’re reusing a client's playbook while leaving its private records behind. |
+| 0:10–0:25 | Review Maple Vet’s prefilled details and choose **Create fork**. Show the three counts, the zero-error check, and the destination commit. |
+| 0:25–0:48 | After the rehearsal push, ask Structure to show the Maple Vet upstream diff. Show the weekly routine change, the excluded-record count, and both revisions before approving. |
+| 0:48–1:00 | Show the destination ledger with one routine applied and zero upstream record files added. Credit Codex for building and testing the fork card. |
+
+The Structure compiler, hosted MCP baseline tagged `pre-hackathon`, generic
+event plumbing, and synthetic fixtures predate the build window. We built the
+typed fork and update engine, ChatGPT app surfaces, GTM Pack, and filtered
+upstream event integration during the hackathon. Describe the recorded upstream
+sync as on-demand.
 
 ## One-tap mixed commit
 
