@@ -59,10 +59,10 @@ const formSchema = {
   },
   required: ["client_name", "owner_and_voice", "about"],
 } satisfies OpenAIForm;
-const submissionSchema = z.object({
-  action: z.literal("accept"),
-  content: forkAnswersSchema,
-});
+const submissionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("accept"), content: forkAnswersSchema }),
+  z.object({ action: z.enum(["cancel", "decline"]) }),
+]);
 
 const catalog: ListForkableOutput = {
   entries: [{
@@ -118,26 +118,51 @@ const handleFork: ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> 
       message: "Tell us about the company you’re creating from Bright Smile Dental.",
       requestedSchema: formSchema,
     });
-    if ("resultType" in form) return form;
-    if (form.action !== "accept") {
-      return forkResult({ status: "cancelled", message: "Fork cancelled." });
+    if ("resultType" in form) {
+      const request = form.inputRequests?.[FORM_KEY];
+      if (request?.method === "elicitation/create" && request.params.mode === "form") {
+        // These fields also fit the core MCP schema. Include them for hosts
+        // that render elicitation from requestedSchema.
+        request.params.requestedSchema = formSchema;
+      }
+      return form;
     }
-    const { content } = submissionSchema.parse(response);
-    return forkResult({
-      status: "preview",
-      client_name: content.client_name,
-      message: `Fork preview for ${content.client_name}. No repository was created.`,
-    });
   } catch {
-    if (response !== undefined) {
-      return forkResult({ status: "unavailable", message: "Submit all three fields to preview the fork." });
+    if (response === undefined) {
+      return forkResult({
+        status: "preview",
+        client_name: defaults.client_name,
+        message: "This client lacks native form support. Showing the fork preview with demo defaults.",
+      });
     }
+  }
+
+  // Each retry carries its own capabilities. Validate the actual reply even
+  // when that retry omits the OpenAI elicitation capability.
+  const submission = submissionSchema.safeParse(response);
+  if (!submission.success) {
+    const content = response && typeof response === "object" && "content" in response
+      ? response.content
+      : null;
+    const answeredFields = Object.keys(formSchema.properties).filter(
+      (field) => content && typeof content === "object" && Object.hasOwn(content, field),
+    );
+    console.warn("[fork] incomplete or invalid form response", { answeredFields });
     return forkResult({
-      status: "preview",
-      client_name: defaults.client_name,
-      message: "This client lacks native form support. Showing the fork preview with demo defaults.",
+      status: "unavailable",
+      message: "The form reply was incomplete or invalid. Open Fork again and submit all three fields.",
     });
   }
+
+  if (submission.data.action !== "accept") {
+    return forkResult({ status: "cancelled", message: "Fork cancelled." });
+  }
+  const { client_name } = submission.data.content;
+  return forkResult({
+    status: "preview",
+    client_name,
+    message: `Fork preview for ${client_name}. No repository was created.`,
+  });
 };
 
 export const forkPlugin: McpServerExtension = {

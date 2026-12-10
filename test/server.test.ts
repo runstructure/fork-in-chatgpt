@@ -382,7 +382,7 @@ test("fork completes native MRTR and handles cancellation without side effects",
         resultType: string;
         inputRequests: Record<string, {
           method: string;
-          params: { _meta: Record<string, { requestedSchema: {
+          params: { requestedSchema: object; _meta: Record<string, { requestedSchema: {
             properties: Record<string, { default: string }>;
             required: string[];
           } }> };
@@ -393,7 +393,9 @@ test("fork completes native MRTR and handles cancellation without side effects",
     assert.deepEqual(Object.keys(first.inputRequests), ["fork_answers"]);
     const request = first.inputRequests.fork_answers;
     assert.equal(request.method, "elicitation/create");
-    const { properties, required } = request.params._meta["openai/elicitation"].requestedSchema;
+    const extensionSchema = request.params._meta["openai/elicitation"].requestedSchema;
+    assert.deepEqual(request.params.requestedSchema, extensionSchema);
+    const { properties, required } = extensionSchema;
     assert.deepEqual(required, ["client_name", "owner_and_voice", "about"]);
     assert.equal(properties.client_name.default, "Maple Vet Clinic");
     assert.equal(properties.owner_and_voice.default, "Dr. Priya Raman · Warm, brief, no jargon");
@@ -418,12 +420,38 @@ test("fork completes native MRTR and handles cancellation without side effects",
     assert.equal(preview.structuredContent.client_name, "Test Vet");
     assert.equal(preview.content[0].text, preview.structuredContent.message);
 
+    const coreOnly = {
+      "io.modelcontextprotocol/protocolVersion": version,
+      "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+    };
+    const acceptedCore = await callFork(7, {
+      _meta: coreOnly,
+      inputResponses: { fork_answers: { action: "accept", content: {
+        client_name: "Core Vet",
+        owner_and_voice: properties.owner_and_voice.default,
+        about: properties.about.default,
+      } } },
+    });
+    assert.equal((acceptedCore.json as {
+      result: { structuredContent: { client_name: string } };
+    }).result?.structuredContent?.client_name, "Core Vet", acceptedCore.text);
+
     for (const [id, action] of [[3, "cancel"], [4, "decline"]] as const) {
-      const cancelled = await callFork(id, { inputResponses: { fork_answers: { action } } });
+      const cancelled = await callFork(id, {
+        ...(action === "decline" ? { _meta: coreOnly } : {}),
+        inputResponses: { fork_answers: { action } },
+      });
       assert.deepEqual((cancelled.json as {
         result: { structuredContent: object };
       }).result?.structuredContent, { status: "cancelled", message: "Fork cancelled." });
     }
+
+    const empty = await callFork(8, {
+      inputResponses: { fork_answers: { action: "accept", content: {} } },
+    });
+    assert.equal((empty.json as {
+      result: { structuredContent: { status: string } };
+    }).result?.structuredContent?.status, "unavailable", empty.text);
     assert.deepEqual(await app.events.store.listByEvent("base.updated"), []);
 
     const unsupported = await callFork(5, {
