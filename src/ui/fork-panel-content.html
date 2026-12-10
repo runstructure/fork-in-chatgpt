@@ -3,12 +3,6 @@
   <p id="fork-message" class="muted">Waiting for the fork result…</p>
 </header>
 <div id="fork-receipt" class="stack" hidden>
-  <div class="row fork-actions">
-    <a id="fork-repo" class="action primary" target="_blank" rel="noopener noreferrer">Open repository on GitHub</a>
-    <button id="check-fork-update" type="button" class="action" aria-controls="update-card" disabled>Check for updates</button>
-    <a id="fork-commit" class="commit-link" target="_blank" rel="noopener noreferrer"></a>
-  </div>
-  <p id="link-status" class="error" role="status"></p>
   <dl class="receipt-bands" aria-label="Fork file counts">
     <div class="receipt-band playbook">
       <dt>Operating files</dt>
@@ -18,7 +12,7 @@
     <div class="receipt-band identity">
       <dt>Identity files</dt>
       <dd id="identity-count" class="figure"></dd>
-      <dd class="band-note">Rewritten for this company</dd>
+      <dd id="identity-note" class="band-note"></dd>
     </div>
     <div class="receipt-band private">
       <dt>Private files</dt>
@@ -35,6 +29,14 @@
     <div id="receipt-pack-options"></div>
     <p id="pack-status" role="status"></p>
   </section>
+  <footer class="stack receipt-footer">
+    <div class="row fork-actions" role="group" aria-label="Repository actions">
+      <a id="fork-repo" class="action primary" target="_blank" rel="noopener noreferrer">Open repository on GitHub</a>
+      <button id="check-fork-update" type="button" class="action" aria-controls="update-card" disabled>Check for updates</button>
+      <a id="fork-commit" class="commit-link" target="_blank" rel="noopener noreferrer"></a>
+    </div>
+    <p id="link-status" class="error" role="status"></p>
+  </footer>
   <template id="receipt-pack-option">
     <article class="receipt-pack">
       <div class="flow">

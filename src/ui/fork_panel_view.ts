@@ -46,6 +46,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const playbookCount = root.querySelector<HTMLElement>("#playbook-count")!;
   const playbookNote = root.querySelector<HTMLElement>("#playbook-note")!;
   const identityCount = root.querySelector<HTMLElement>("#identity-count")!;
+  const identityNote = root.querySelector<HTMLElement>("#identity-note")!;
   const privateCount = root.querySelector<HTMLElement>("#private-count")!;
   const packPanel = root.querySelector<HTMLElement>("#pack-panel")!;
   const packList = root.querySelector<HTMLElement>("#receipt-pack-options")!;
@@ -157,6 +158,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       ? `${receipt.playbook_count - packFiles} from template + ${packFiles} from packs`
       : base?.start === "blank" ? "Starter files" : "Copied from the template";
     identityCount.textContent = String(receipt.identity_count);
+    identityNote.textContent = `Written for this ${base?.kind ?? "company"}`;
     privateCount.textContent = String(receipt.skipped_private_count);
     const errors = receipt.check_errors;
     const checkErrors = `${errors} ${errors === 1 ? "error" : "errors"}`;

@@ -226,12 +226,13 @@ test("chat review opens in place and only the separate Create fork button submit
   assert.deepEqual(writes, [{ repo: DEMO_BASE_REPO, answers: reviewedAnswers }]);
   assert.equal(await frame.locator("#playbook-count").textContent(), "28");
   assert.equal(await frame.locator("#private-count").textContent(), "6");
-  const repository = frame.getByRole("link", { name: "Open repository on GitHub" });
+  const actions = frame.getByRole("group", { name: "Repository actions" });
+  const repository = actions.getByRole("link", { name: "Open repository on GitHub" });
   assert.equal(await repository.getAttribute("href"), receipt.fork_url);
   const packs = frame.getByRole("heading", { name: "Optional workflow packs" });
   await packs.waitFor();
-  assert.ok((await repository.boundingBox()).y < (await frame.locator("#playbook-count").boundingBox()).y);
-  assert.ok((await repository.boundingBox()).y < (await packs.boundingBox()).y);
+  assert.ok((await repository.boundingBox()).y > (await frame.locator("#names-status").boundingBox()).y);
+  assert.ok((await repository.boundingBox()).y > (await packs.boundingBox()).y);
   assert.deepEqual(installs, []);
   await frame.getByRole("button", { name: "Install Team Onboarding" }).click();
   await frame.getByText("28 from template + 3 from packs", { exact: true }).waitFor();
@@ -381,6 +382,7 @@ test("Genesis separates blank starters, project templates, and opened repositori
   assert.equal(writes.length, 1);
   await frame.getByRole("button", { name: "Create fork", exact: true }).click();
   await frame.getByRole("heading", { name: "Harbor AI Lab", exact: true }).waitFor();
+  await frame.getByText("Written for this project", { exact: true }).waitFor();
   await frame.getByRole("button", { name: "Check for updates" }).waitFor();
   assert.equal(writes[1].repo, "runstructure/ai-device-fleet");
   assert.equal(confirmations.length, 2);

@@ -29,7 +29,15 @@
 .band-note { font-size: 13px; color: #475569; }
 .private .band-note { color: #e2e8f0; }
 
-.fork-actions { gap: 8px 16px; margin-block-end: 8px; }
+.receipt-footer {
+  margin-block-start: 6px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #f1f5f9;
+}
+
+.fork-actions { gap: 8px 12px; }
 .fork-actions a.action { text-decoration: none; }
 .fork-actions .commit-link { font-size: 13px; }
 
