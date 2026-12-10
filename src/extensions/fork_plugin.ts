@@ -304,12 +304,12 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       }, () => listCatalog());
 
       registerAppTool(server, "genesis.open", {
-        title: "Start a company or project",
-        description: "Open Genesis when someone wants to start a company or start a project. Show a blank scaffold and relevant Structure templates for that kind.",
+        title: "Open Structure’s company and project chooser",
+        description: "Open the Structure chooser before collecting setup details when the user wants to start a company, start a project, or set up a client engagement. Use kind project for a consulting engagement, research sprint, or fleet project. The chooser offers a blank scaffold and templates.",
         inputSchema: genesisOpenInputSchema,
         outputSchema: genesisOpenOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-        _meta: { ui: { resourceUri: EXPLORE_CHAT_URI } },
+        _meta: { ui: { resourceUri: EXPLORE_CHAT_URI, visibility: ["model", "app"] } },
       }, ({ kind }) => {
         const result = listCatalog(kind);
         return { ...result, structuredContent: { ...result.structuredContent, start_kind: kind } };
