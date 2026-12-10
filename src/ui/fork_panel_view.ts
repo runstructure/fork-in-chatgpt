@@ -1,7 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { z } from "zod";
 import "./fork_panel.css";
-import { findForkBase, forkBaseReference } from "../fork/bases.ts";
+import { DEMO_ORG, findForkBase, forkBaseReference } from "../fork/bases.ts";
 import { packs, type PackId } from "../fork/pack_catalog.ts";
 import {
   FORK_FORM_PRESENTATION,
@@ -41,6 +41,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const forkTitle = root.querySelector<HTMLHeadingElement>("#fork-title")!;
   const forkMessage = root.querySelector<HTMLParagraphElement>("#fork-message")!;
   const receiptPanel = root.querySelector<HTMLDivElement>("#fork-receipt")!;
+  const published = root.querySelector<HTMLParagraphElement>("#fork-published")!;
+  const filesSection = root.querySelector<HTMLElement>("#workspace-files")!;
+  const fileLinks = root.querySelector<HTMLUListElement>("#workspace-file-links")!;
   const checkStatus = root.querySelector<HTMLSpanElement>("#check-status")!;
   const namesStatus = root.querySelector<HTMLSpanElement>("#names-status")!;
   const playbookCount = root.querySelector<HTMLElement>("#playbook-count")!;
@@ -74,6 +77,8 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const confirmDetails = root.querySelector<HTMLDivElement>("#confirm-fork-details")!;
   const editDetails = root.querySelector<HTMLButtonElement>("#edit-fork-details")!;
   const createForkButton = root.querySelector<HTMLButtonElement>("#create-fork")!;
+  const destination = root.querySelector<HTMLSpanElement>("#fork-destination")!;
+  destination.textContent = `${DEMO_ORG} demo organization · Private repository`;
   const catalogPanel = root.querySelector<HTMLElement>("#catalog")!;
   const listButton = root.querySelector<HTMLButtonElement>("#list-forkable")!;
   const catalogStatus = root.querySelector<HTMLParagraphElement>("#catalog-status")!;
@@ -172,6 +177,25 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     repoLink.href = receipt.fork_url;
     commitLink.href = new URL(`/${receipt.fork_repo}/commit/${receipt.fork_commit_sha}`, "https://github.com").href;
     commitLink.textContent = `View commit ${receipt.fork_commit_sha.slice(0, 7)}`;
+    published.hidden = !receipt.fork_branch;
+    published.textContent = receipt.fork_branch
+      ? `Published to GitHub · ${receipt.fork_repo} · ${receipt.fork_branch} · ${receipt.fork_commit_sha.slice(0, 7)}`
+      : "";
+    const files = receipt.workspace_files ?? [];
+    filesSection.hidden = files.length === 0;
+    fileLinks.replaceChildren(...files.map(({ label, path }) => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = `https://github.com/${receipt.fork_repo}/blob/${receipt.fork_commit_sha}/${path}`;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = label;
+      const filename = document.createElement("span");
+      filename.className = "mono muted";
+      filename.textContent = path;
+      item.append(link, filename);
+      return item;
+    }));
 
     namesStatus.hidden = base?.start === "blank";
     checkForUpdates.hidden = base?.start === "blank";
@@ -199,7 +223,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     previewSummary.hidden = true;
     confirmDetails.hidden = true;
     editDetails.disabled = false;
-    createForkButton.textContent = selectedBase?.start === "blank" ? `Create ${selectedBase.kind}` : "Create fork";
+    createForkButton.textContent = "Create private repo on GitHub";
     receiptPanel.hidden = !completed || !receipt;
     previewError.textContent = "";
     formLabel.textContent = confirmation ? `Open ${selectedBase?.kind ?? "client"} details` : "Open preview form";
@@ -361,9 +385,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     createForkButton.disabled = true;
     editDetails.disabled = true;
     if (navigation) navigation.disabled = true;
-    createForkButton.textContent = "Creating…";
-    forkTitle.textContent = "Creating fork…";
-    forkMessage.textContent = `Submitting the fork request for ${answers.client_name}.`;
+    createForkButton.textContent = "Publishing…";
+    forkTitle.textContent = "Publishing to GitHub…";
+    forkMessage.textContent = `Preparing the first commit for ${answers.client_name}.`;
 
     try {
       const response = await fetch(url, {

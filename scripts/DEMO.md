@@ -28,8 +28,9 @@ authentication set to **None**.
    the sidebar menu.
 2. Select **Use template** on Bright Smile Dental. If Work shows its native form,
    choose **Continue** to bring the details into the card. Check the three
-   fields and select **Review details**. Leave **Create fork** pending for a
-   read-only install check.
+   fields and select **Review details**. Verify the `runstructure` demo
+   organization and private visibility. Leave **Create private repo on GitHub**
+   pending for a read-only install check.
 3. To verify the starter prompt, choose **Try now** and send “Show me the
    company templates I can fork.” Bright Smile Dental is forkable and shows
    28 operating files, 5 identity files, and 6 private records. Sundial, Alder
@@ -60,7 +61,7 @@ workspace-relative paths from the sample and require no GitHub access.
 | Time | Show |
 | --- | --- |
 | 0:00–0:10 | Open Company Explore and point to Bright Smile Dental’s three file counts. Explain how a company template carries its operating files into a fork while leaving private records behind. |
-| 0:10–0:25 | Select **Review details** for Maple Vet, then **Create fork**. Show the three counts, the zero-error check, and the destination commit. |
+| 0:10–0:25 | Select **Review details** for Maple Vet, show the GitHub destination, and click **Create private repo on GitHub**. Hold on the repository, branch, commit, and the three counts. |
 | 0:25–0:48 | After the rehearsal push, ask Structure to show the Maple Vet upstream diff. Show the weekly routine change, the excluded-record count, and both revisions before approving. |
 | 0:48–1:00 | Show the destination ledger with one routine applied and zero upstream record files added. Credit Codex for building and testing the fork card. |
 
@@ -95,6 +96,23 @@ upstream changes for `runstructure/maple-vet`. The review uses
 both pinned commits. Review the card before clicking **Take the update**.
 Use the resulting ledger to verify the destination commit and zero upstream
 record files added. Describe this flow as an on-demand review.
+
+## Verify a live Dot subscription
+
+After the final deploy, open **Structure Demo QA** in Work and confirm its
+**Events** section lists `base.updated`. Select **Work → Cloud** and use the
+Dot or conversation that should receive the update. Select **@Structure Demo
+QA** and send:
+
+> Subscribe to Structure’s `base.updated` event for base
+> `runstructure/bright-smile-dental` and fork `runstructure/oak-ridge-physio`.
+> When it arrives, show the proposed changes and wait for my approval before applying them.
+
+Check `/health` for a `base.updated` registration for `runstructure/oak-ridge-physio`
+before triggering the next mixed push. Confirm the signed delivery and that the
+Dot or conversation opens the update. The demo uses dyno-local storage, so rearm
+after a deploy or restart. Use the on-demand review if the Work host cannot
+register the event. [OpenAI MCP Events test steps](https://developers.openai.com/plugins/build/mcp-events#test-in-chatgpt)
 
 ## Reset between takes
 

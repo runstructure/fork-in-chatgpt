@@ -3,6 +3,7 @@
   <p id="fork-message" class="muted">Waiting for the fork result…</p>
 </header>
 <div id="fork-receipt" class="stack" hidden>
+  <p id="fork-published" class="mono muted" hidden></p>
   <dl class="receipt-bands" aria-label="Fork file counts">
     <div class="receipt-band playbook">
       <dt>Operating files</dt>
@@ -24,6 +25,10 @@
     <span id="check-status" class="badge"></span>
     <span id="names-status" class="badge"></span>
   </div>
+  <section id="workspace-files" class="stack receipt-files" aria-labelledby="workspace-files-title" hidden>
+    <h2 id="workspace-files-title">What’s in the repository</h2>
+    <ul id="workspace-file-links"></ul>
+  </section>
   <section id="pack-panel" class="stack receipt-packs" aria-labelledby="pack-title" hidden>
     <h2 id="pack-title">Optional workflow packs</h2>
     <div id="receipt-pack-options"></div>
@@ -56,9 +61,12 @@
   <p id="preview-owner"></p>
   <p id="preview-about"></p>
 </div>
-<div id="confirm-fork-details" class="row" hidden>
-  <button id="edit-fork-details" type="button" class="action">Edit details</button>
-  <button id="create-fork" type="button" class="action primary">Create fork</button>
+<div id="confirm-fork-details" class="stack" hidden>
+  <p class="receipt-destination"><strong>GitHub destination</strong> <span id="fork-destination"></span></p>
+  <div class="row">
+    <button id="edit-fork-details" type="button" class="action">Edit details</button>
+    <button id="create-fork" type="button" class="action primary">Create private repo on GitHub</button>
+  </div>
 </div>
 <button id="review-client-details" class="action primary" type="button" hidden disabled>Review client details</button>
 <details id="preview-details" hidden>

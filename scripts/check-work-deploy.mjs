@@ -40,11 +40,17 @@ async function callMcp(method, params = {}) {
   return result;
 }
 
-const [health, registry] = await Promise.all([
+const [health, registry, discovery, eventRegistry] = await Promise.all([
   fetch(new URL("/health", origin), { signal: AbortSignal.timeout(12_000) }).then((response) => response.json()),
   callMcp("tools/list"),
+  callMcp("server/discover"),
+  callMcp("events/list"),
 ]);
 assert.equal(health.ok, true, "The hosted MCP failed its health check");
+assert.ok(discovery.capabilities?.events, "The hosted MCP did not advertise events");
+const baseUpdates = eventRegistry.events.find(({ name }) => name === "base.updated");
+assert.deepEqual(baseUpdates?.delivery, ["webhook"], "The hosted MCP did not advertise base.updated webhooks");
+assert.deepEqual([...baseUpdates.inputSchema.required].sort(), ["base_repo", "fork_repo"]);
 for (const [name, uri] of apps) {
   const tool = registry.tools.find((entry) => entry.name === name);
   assert.equal(tool?._meta?.ui?.resourceUri, uri, `${name} advertises a different resource`);
@@ -67,4 +73,4 @@ const consulting = await callMcp("tools/call", {
   arguments: { kind: "project", template_repo: "runstructure/consulting-engagement" },
 });
 assert.deepEqual(consulting.structuredContent?.entries.map(({ name }) => name), ["Consulting Engagement"]);
-console.log(`Live Work preflight passed for ${origin.origin}. All ${apps.length} tool bindings and ${resources.size} resources match.`);
+console.log(`Live Work preflight passed for ${origin.origin}. All ${apps.length} tool bindings, ${resources.size} resources, and the base.updated event match. Active subscriptions: ${health.activeSubscriptions}.`);

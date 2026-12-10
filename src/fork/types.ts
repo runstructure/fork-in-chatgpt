@@ -123,6 +123,11 @@ export const forkReceiptSchema = z.strictObject({
   fork_repo: repoSlug,
   fork_url: githubUrl,
   fork_commit_sha: sha,
+  fork_branch: z.string().min(1).max(255).optional(),
+  workspace_files: z.array(z.strictObject({
+    label: z.string().min(1).max(100),
+    path: z.string().regex(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.md$/),
+  })).max(6).optional(),
   client_name: z.string(),
   playbook_count: count,
   identity_count: count,

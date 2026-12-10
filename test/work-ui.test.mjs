@@ -33,6 +33,7 @@ const receipt = {
   fork_repo: forkRepo, fork_url: `https://github.com/${forkRepo}`, fork_commit_sha: forkSha,
   client_name: forkAnswerDefaults.client_name, playbook_count: 28, identity_count: 5,
   skipped_private_count: 6, still_mentions_original: [], check_errors: 0, pack_ids: [],
+  fork_branch: "main", workspace_files: [{ label: "Agent instructions", path: "AGENTS.md" }],
 };
 
 let browser;
@@ -179,7 +180,7 @@ async function checkClientFields(frame, answers = forkAnswerDefaults) {
   }
 }
 
-test("chat review opens in place and only the separate Create fork button submits a write", async (t) => {
+test("chat review opens in place and only the separate GitHub publish button submits a write", async (t) => {
   const writes = [];
   const installs = [];
   const fixture = await startFixture(t, {
@@ -199,7 +200,7 @@ test("chat review opens in place and only the separate Create fork button submit
   const { frame, page, initial, calls, messages, confirmations } = await openCard(t, fixture, "fork", { base_repo: DEMO_BASE_REPO });
   await frame.getByRole("button", { name: "Review client details" }).click();
   await checkClientFields(frame);
-  assert.equal(await frame.getByRole("button", { name: "Create fork" }).count(), 0);
+  assert.equal(await frame.getByRole("button", { name: "Create private repo on GitHub" }).count(), 0);
   assert.deepEqual(confirmations, []);
 
   const owner = frame.getByRole("textbox", { name: "Owner and voice" });
@@ -207,6 +208,7 @@ test("chat review opens in place and only the separate Create fork button submit
   await owner.fill(reviewedAnswers.owner_and_voice);
   await owner.press("Enter");
   await frame.getByRole("heading", { name: "Review client details" }).waitFor();
+  await frame.getByText("runstructure demo organization · Private repository", { exact: true }).waitFor();
   await frame.getByText(reviewedAnswers.owner_and_voice, { exact: true }).waitFor();
   await page.evaluate((result) => window.showToolResult(result), initial);
   await frame.locator("#preview-form").evaluate((form) => form.requestSubmit());
@@ -217,8 +219,11 @@ test("chat review opens in place and only the separate Create fork button submit
   await frame.getByRole("button", { name: "Edit details" }).click();
   await checkClientFields(frame, reviewedAnswers);
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
-  await frame.getByRole("button", { name: "Create fork" }).click();
+  await frame.getByRole("button", { name: "Create private repo on GitHub" }).click();
   await frame.getByRole("heading", { name: "Maple Vet Clinic" }).waitFor();
+  await frame.getByText(`Published to GitHub · ${forkRepo} · main · ${forkSha.slice(0, 7)}`, { exact: true }).waitFor();
+  assert.equal(await frame.getByRole("link", { name: "Agent instructions" }).getAttribute("href"),
+    `https://github.com/${forkRepo}/blob/${forkSha}/AGENTS.md`);
   assert.deepEqual(calls, []);
   assert.deepEqual(messages, []);
   assert.equal(confirmations.length, 1);
@@ -253,7 +258,7 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   await frame.getByRole("button", { name: "Use Bright Smile Dental template" }).click();
   await checkClientFields(frame, answers);
   assert.equal(await frame.getByRole("button", { name: "Open in new chat" }).count(), 0);
-  assert.equal(await frame.getByRole("button", { name: "Create fork" }).count(), 0);
+  assert.equal(await frame.getByRole("button", { name: "Create private repo on GitHub" }).count(), 0);
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
   await frame.getByText(/Create a private GitHub repository for Custom Vet Clinic/).waitFor();
   assert.deepEqual(confirmations, []);
@@ -290,7 +295,7 @@ test("each new gallery card keeps its selected seed through review and creation"
     await frame.getByText(new RegExp(`${base.name}.*${base.seedSha.slice(0, 7)}`)).waitFor();
     assert.equal(writes.length, index);
     assert.equal(confirmations.length, index);
-    await frame.getByRole("button", { name: "Create fork" }).click();
+    await frame.getByRole("button", { name: "Create private repo on GitHub" }).click();
     await frame.getByRole("heading", { name: answers.client_name }).waitFor();
     assert.equal(await frame.locator("#playbook-count").textContent(), String(base.counts.playbook_count));
     assert.deepEqual(writes[index], { repo: base.repo, seed: base.seedSha, answers });
@@ -363,7 +368,7 @@ test("Genesis separates blank starters, project templates, and opened repositori
   await frame.getByRole("heading", { name: "Review project details" }).waitFor();
   assert.deepEqual(confirmations, []);
   assert.deepEqual(writes, []);
-  await frame.getByRole("button", { name: "Create project", exact: true }).click();
+  await frame.getByRole("button", { name: "Create private repo on GitHub", exact: true }).click();
   await frame.getByRole("heading", { name: "Ridge Project", exact: true }).waitFor();
   assert.equal(writes[0].repo, "runstructure/project-starter");
   assert.equal(await frame.getByRole("button", { name: "Check for updates" }).count(), 0);
@@ -380,7 +385,7 @@ test("Genesis separates blank starters, project templates, and opened repositori
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
   await frame.getByText(/AI Device Fleet \(seed-v1/).waitFor();
   assert.equal(writes.length, 1);
-  await frame.getByRole("button", { name: "Create fork", exact: true }).click();
+  await frame.getByRole("button", { name: "Create private repo on GitHub", exact: true }).click();
   await frame.getByRole("heading", { name: "Harbor AI Lab", exact: true }).waitFor();
   await frame.getByText("Written for this project", { exact: true }).waitFor();
   await frame.getByRole("button", { name: "Check for updates" }).waitFor();
@@ -500,7 +505,7 @@ test("the gallery receipt opens an upstream review and ledger in the same pane",
   const { frame, calls, messages } = await openCard(t, fixture, "list_forkable", {});
   await frame.getByRole("button", { name: "Use Bright Smile Dental template" }).click();
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
-  await frame.getByRole("button", { name: "Create fork" }).click();
+  await frame.getByRole("button", { name: "Create private repo on GitHub" }).click();
   const check = frame.getByRole("button", { name: "Check for updates" });
   await check.click();
   const back = frame.getByRole("button", { name: "Back to fork receipt" });

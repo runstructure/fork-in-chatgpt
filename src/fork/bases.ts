@@ -1,3 +1,4 @@
+export const DEMO_ORG = "runstructure";
 export const DEMO_BASE_REPO = "runstructure/bright-smile-dental";
 export const DEMO_BASE_SEED_SHA = "8372a8d63f1dcb362f5e9bba9f730dfb6f21a17c";
 export const SEED_TAG = "seed-v1";

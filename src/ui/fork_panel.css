@@ -41,6 +41,19 @@
 .fork-actions a.action { text-decoration: none; }
 .fork-actions .commit-link { font-size: 13px; }
 
+.receipt-destination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.receipt-files { padding-block-start: 10px; }
+.receipt-files li .mono { margin-inline-start: 8px; }
+
 .receipt-packs {
   margin-block-start: 10px;
   padding-block-start: 16px;

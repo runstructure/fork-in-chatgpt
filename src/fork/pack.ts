@@ -14,7 +14,7 @@ import { optionalPackDocuments } from "./optional_pack_documents.ts";
 import { packs, type PackId } from "./pack_catalog.ts";
 import {
   commitAll, compileAndCheck, fetchSnapshot, git, initGit, pushWithLease,
-  readGitText, readGitTree, repoInfo, sameEntry, trustedBase, withWorkspace, writeText, type Tree,
+  readGitText, readGitTree, repoInfo, sameEntry, trustedBase, withWorkspace, workspaceFiles, writeText, type Tree,
 } from "./repository.ts";
 import {
   forkReceiptSchema, installPackInputSchema, installPackOutputSchema, type ForkReceipt, type InstallPackInput, type InstallPackOutput,
@@ -83,6 +83,7 @@ async function receipt(dir: string, fork: ForkRevision, checkErrors: number): Pr
     base_repo: base.repo, base_name: base.name, base_sha: manifest.base_commit,
     seed_sha: ("seed_commit" in manifest ? manifest.seed_commit : undefined) ?? base.seedSha,
     fork_repo: fork.repo, fork_url: `https://github.com/${fork.repo}`, fork_commit_sha: fork.sha,
+    fork_branch: fork.branch, workspace_files: await workspaceFiles(base, fork.tree, (entry) => readGitText(dir, entry)),
     client_name: manifestClientName(manifest), playbook_count: manifest.bands.runs,
     identity_count: manifest.bands.identity, skipped_private_count: manifest.bands.excluded_private,
     still_mentions_original: await scanMentions(dir, fork.tree, base), check_errors: checkErrors,

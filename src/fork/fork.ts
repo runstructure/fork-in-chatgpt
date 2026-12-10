@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { ServerConfig } from "../config.ts";
-import { DEMO_BASE_REPO, SEED_TAG, isForkBaseRepo } from "./bases.ts";
+import { DEMO_BASE_REPO, DEMO_ORG, SEED_TAG, isForkBaseRepo } from "./bases.ts";
 import {
   classifyFile, isAlwaysPrivate, isGeneratedPath, isHookPath, isRegularMode, referencesPrivatePath,
 } from "./classify.ts";
@@ -8,9 +8,9 @@ import { originalNamePattern, newIdentity, newProjectIdentity, resetStructureNam
 import { creationDescription, creationId, manifestText, MANIFEST_PATH, readForkRevision } from "./manifest.ts";
 import { readInstalledPackReceipt } from "./pack.ts";
 import {
-  api, apiStatus, branchHead, checkedBranch, checkedSha, commitAll, compileAndCheck, DEMO_ORG,
-  fetchSnapshot, initGit, LEGACY_DEMO_FORK, pushWithLease, readGitText, readGitTree, repoInfo, trustedBase, withWorkspace, writeText,
-  type RepoInfo,
+  api, apiStatus, branchHead, checkedBranch, checkedSha, commitAll, compileAndCheck, fetchSnapshot, initGit,
+  LEGACY_DEMO_FORK, pushWithLease, readGitText, readGitTree, readRemoteText, repoInfo, trustedBase, withWorkspace,
+  workspaceFiles, writeText, type RepoInfo,
 } from "./repository.ts";
 import { forkAnswersSchema, type ForkAnswers, type ForkReceipt } from "./types.ts";
 
@@ -115,9 +115,10 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
         let info = await locateRepo(config, repo);
         if (info && (!info.private || info.description !== description)) continue;
 
-        const receipt = (sha: string): ForkReceipt => ({
+        const receipt = (sha: string, branch: string, files: ForkReceipt["workspace_files"]): ForkReceipt => ({
           base_repo: base.repo, base_name: base.name, base_sha: seed, seed_sha: seed, fork_repo: repo,
           fork_url: `https://github.com/${repo}`, fork_commit_sha: sha, client_name,
+          fork_branch: branch, workspace_files: files,
           playbook_count: bands.runs, identity_count: bands.identity,
           skipped_private_count: bands.excluded_private, still_mentions_original, check_errors: 0, pack_ids: [],
         });
@@ -127,7 +128,8 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
           if (!("creation_id" in found.manifest) || found.manifest.creation_id !== id) {
             throw new Error("Unexpected fork provenance.");
           }
-          return (await readInstalledPackReceipt(config, found)) ?? receipt(found.sha);
+          return (await readInstalledPackReceipt(config, found)) ?? receipt(found.sha, found.branch,
+            await workspaceFiles(base, found.tree, (entry) => readRemoteText(config, repo, entry)));
         };
         if (info) {
           const existing = await existingHead(info.default_branch);
@@ -160,6 +162,8 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
         const head = await existingHead(branch);
         if (head) return { receipt: head, reused: true };
         const commit = await commitAll(destination, "Create Structure demo fork");
+        const publishedTree = await readGitTree(destination, commit);
+        const published = receipt(commit, branch, await workspaceFiles(base, publishedTree, (entry) => readGitText(destination, entry)));
         try {
           await pushWithLease(config, destination, repo, branch, null, commit);
         } catch (error) {
@@ -167,7 +171,7 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
           if (published) return { receipt: published, reused: true };
           throw error;
         }
-        return { receipt: receipt(commit), reused: false };
+        return { receipt: published, reused: false };
       }
       throw new Error("No available demo fork name.");
     });
