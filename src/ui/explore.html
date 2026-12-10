@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Company Explore</title>
+    <!-- app-styles -->
+  </head>
+  <body>
+    <div class="app-frame">
+      <main class="surface">
+        <header class="flow">
+          <h1>Company Explore</h1>
+          <p class="muted">Fork a company’s playbook. Private client records stay behind.</p>
+        </header>
+        <p id="catalog-status" class="muted" role="status">Loading companies…</p>
+        <div id="gallery" class="explore-gallery"></div>
+        <p id="fork-status" role="status"></p>
+      </main>
+    </div>
+    <template id="company-card">
+      <article class="explore-card">
+        <div class="flow">
+          <p class="company-availability"></p>
+          <h2></h2>
+          <p class="company-description muted"></p>
+        </div>
+        <p class="row company-counts"></p>
+        <button class="action primary" type="button" hidden disabled>Fork</button>
+      </article>
+    </template>
+    <!-- app-script -->
+  </body>
+</html>

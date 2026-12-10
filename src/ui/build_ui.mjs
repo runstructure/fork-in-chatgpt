@@ -27,6 +27,7 @@ async function bundleApp(entry, name) {
 
 await mkdir("dist/ui", { recursive: true });
 await Promise.all([
+  bundleApp("explore", "explore"),
   bundleApp("fork_panel", "fork-panel"),
   bundleApp("update_card", "update-card"),
 ]);

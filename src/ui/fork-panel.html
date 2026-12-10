@@ -22,7 +22,7 @@
             <div class="receipt-band playbook">
               <dt>Came with you</dt>
               <dd id="playbook-count" class="figure"></dd>
-              <dd class="band-note">Playbook files copied</dd>
+              <dd id="playbook-note" class="band-note">Playbook files copied</dd>
             </div>
             <div class="receipt-band identity">
               <dt>Yours to write</dt>
@@ -35,6 +35,15 @@
               <dd class="band-note">Private records excluded</dd>
             </div>
           </dl>
+          <section id="pack-panel" class="pack-panel" aria-labelledby="pack-title" hidden>
+            <div class="flow">
+              <h2 id="pack-title">GTM Pack</h2>
+              <p id="pack-description" class="muted">Adds 4 outbound marketing files and recompiles <code>AGENTS.md</code>.</p>
+            </div>
+            <button id="install-pack" type="button" class="action primary" disabled>+ Install GTM Pack</button>
+            <p id="pack-summary" class="badge" role="status" hidden></p>
+            <p id="pack-status" role="status"></p>
+          </section>
           <div class="row">
             <a id="fork-repo" target="_blank" rel="noopener noreferrer"></a>
             <a id="fork-commit" target="_blank" rel="noopener noreferrer"></a>
