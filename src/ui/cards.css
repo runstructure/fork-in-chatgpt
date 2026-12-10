@@ -10,7 +10,6 @@
   --accent: #e02a3d;
   --accent-dark: #bb2033;
   --blue: #225f91;
-  --rule: #3d9be3;
   /* Two bands of reflected light follow the angle of the Structure mark. */
   --glass-reflection: linear-gradient(133deg,
     transparent 38%, rgb(255 255 255 / 22%) 46%, rgb(255 255 255 / 82%) 57%,
@@ -89,16 +88,11 @@ body { margin: 0; padding: 0; background: transparent; }
 .brand svg { display: block; width: 28px; height: 28px; }
 .edition, .eyebrow {
   color: var(--muted);
-  font: 600 12px/1.35 var(--mono);
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font: 500 13px/1.4 var(--mono);
 }
 .edition {
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--line);
-  color: var(--muted);
-  letter-spacing: 0;
-  text-transform: none;
 }
 .masthead .back-nav, .masthead > .back { margin-inline-start: auto; }
 .action {

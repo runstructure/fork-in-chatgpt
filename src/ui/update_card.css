@@ -3,7 +3,7 @@
 .update-route {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  padding: 14px;
+  padding: 16px;
   border-block: 1px solid var(--line);
   background: var(--glass-field);
 }
@@ -24,8 +24,9 @@
 .patch .addition { background: #e5eff9; }
 .patch .removal { color: var(--muted); text-decoration: line-through; }
 .skipped .patch span { color: var(--muted); background: var(--stock); }
-#review-revisions { gap: 5px; font-size: 14px; }
-#review-revisions > div { display: grid; grid-template-columns: minmax(85px, max-content) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+#review-revisions { grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
+#review-revisions > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+#review-revisions dd { text-wrap: balance; word-break: break-all; }
 #review-revisions code { color: var(--ink); }
 #review-actions { padding-top: 14px; border-top: 1px dashed var(--line); }
 #apply-update[aria-busy="true"] { opacity: 1; }
@@ -44,8 +45,10 @@
 #ledger .row a { font-size: 14px; }
 #ledger-records { padding-top: 12px; border-top: 1px dashed var(--line); font-weight: 650; }
 @container (max-width: 440px) {
-  #review-revisions > div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
-  .update-route > div + div { padding-left: 10px; }
+  #review-revisions { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  #review-revisions > div { row-gap: 0; }
+  .update-route { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .update-route > div + div { padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .review-file { grid-template-columns: minmax(0, 1fr); }
   .review-file .disposition { padding-bottom: 2px; }
   .review-file h2 { padding-bottom: 8px; }

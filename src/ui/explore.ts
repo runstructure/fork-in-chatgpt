@@ -162,8 +162,11 @@ function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommenda
   const forkable = entry.availability === "forkable";
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
   const availability = card.querySelector<HTMLElement>(".company-availability")!;
-  availability.textContent = forkable ? `${entry.kind} template` : "Preview";
-  availability.hidden = forkable && (!lead || entry.start === "blank");
+  availability.textContent = "Preview";
+  if (forkable) {
+    availability.hidden = !focused || entry.start === "blank";
+    availability.textContent = entry.kind === "project" ? "Project template" : "Company template";
+  }
   card.classList.toggle("lead", lead);
   const heading = card.querySelector("h3")!;
   if (focused) {
@@ -177,16 +180,16 @@ function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommenda
 
   const counts = card.querySelector<HTMLElement>(".company-counts")!;
   const bands = [
-    { label: focused ? "operating files copied" : "operating files", count: entry.playbook_count },
-    { label: focused ? "identity files rewritten" : "identity files", count: entry.identity_count },
-    { label: focused ? "private files excluded" : "private excluded", count: forkable ? entry.private_count : undefined },
+    { item: "operating file", detail: focused ? " to copy" : "", count: entry.playbook_count },
+    { item: "identity file", detail: focused ? " to write" : "", count: entry.identity_count },
+    { item: "private record", detail: focused ? " kept at source" : " excluded", count: forkable ? entry.private_count : undefined },
   ];
-  for (const { label, count } of bands) {
+  for (const { item, detail, count } of bands) {
     if (count === undefined || (!forkable && count === 0)) continue;
-    const band = document.createElement("span");
+    const band = document.createElement("li");
     const value = document.createElement("strong");
     value.textContent = String(count);
-    band.append(value, ` ${count === 1 ? label.replace("files", "file") : label}`);
+    band.append(value, ` ${item}${count === 1 ? "" : "s"}${detail}`);
     counts.append(band);
   }
   counts.hidden = counts.childElementCount === 0 || (forkable && entry.start === "blank");

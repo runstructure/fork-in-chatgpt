@@ -320,9 +320,9 @@ test("Genesis recommends only the matching template and loads the catalog on dem
   assert.equal(resource._meta["openai/ui"].preferredDisplayMode, "inline");
   const recommendation = frame.getByRole("region", { name: "Recommended template" });
   await recommendation.getByRole("heading", { name: "Consulting Engagement" }).waitFor();
-  await recommendation.getByText("9 operating files copied", { exact: true }).waitFor();
-  await recommendation.getByText("2 identity files rewritten", { exact: true }).waitFor();
-  await recommendation.getByText("1 private file excluded", { exact: true }).waitFor();
+  await recommendation.getByText("9 operating files to copy", { exact: true }).waitFor();
+  await recommendation.getByText("2 identity files to write", { exact: true }).waitFor();
+  await recommendation.getByText("1 private record kept at source", { exact: true }).waitFor();
   assert.equal(await frame.getByRole("heading", { name: "AI Device Fleet" }).count(), 0);
   assert.equal(await frame.getByRole("searchbox").count(), 0);
   assert.deepEqual(calls, []);

@@ -5,14 +5,8 @@
 .explore-search::before, .explore-search::after { content: ""; position: absolute; pointer-events: none; color: var(--muted); }
 .explore-search::before { left: 15px; top: calc(50% - 8px); width: 14px; height: 14px; border: 1.6px solid; border-radius: 50%; }
 .explore-search::after { left: 27px; top: calc(50% + 4px); width: 6px; border-bottom: 1.6px solid; transform: rotate(48deg); }
-#company-explore > section { gap: 10px; }
-#company-explore > section > h2 { display: flex; align-items: center; gap: 14px; }
-#company-explore > section > h2::before {
-  content: "";
-  width: 10px;
-  height: 12px;
-  background: linear-gradient(-45deg, transparent 43%, var(--rule) 45% 55%, transparent 57%);
-}
+#company-explore > section { gap: 12px; }
+#company-explore > section > h2 { display: flex; align-items: center; gap: 16px; }
 #company-explore > section > h2::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 
 .explore-gallery, .explore-pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px 18px; }
@@ -26,17 +20,21 @@
   padding-block: 8px 12px;
 }
 .explore-card h3 { font: 700 clamp(18px, 2.4cqi, 25px)/1.12 var(--sans); letter-spacing: -.025em; }
-.company-availability { color: var(--blue); font: 650 12px/1.35 var(--mono); letter-spacing: .065em; text-transform: uppercase; }
+.company-availability { color: var(--muted); font: 500 13px/1.4 var(--mono); }
 .company-description { font-size: 14px; max-width: 60ch; }
-.company-counts { gap: 3px 10px; color: var(--muted); font-size: 13px; }
+.explore-card .company-counts { padding: 0; list-style: none; gap: 4px 12px; color: var(--muted); font-size: 13px; }
+.company-counts li + li { margin-block-start: 0; }
 .company-counts strong { color: var(--ink); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#explore-recommendation .company-counts:not([hidden]) { display: grid; grid-template-columns: max-content 1fr; gap: 0 12px; border-block: 1px solid var(--line); }
+#explore-recommendation .company-counts li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding-block: 4px; }
+#explore-recommendation .company-counts strong { text-align: end; }
 .explore-card > button { margin-block-start: auto; }
 .explore-card:not(.lead) .action { min-height: 32px; }
 .explore-card.lead {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0,1.55fr) minmax(110px,.65fr);
-  gap: 11px clamp(16px, 3.5cqi, 36px);
+  gap: 16px clamp(16px, 3.5cqi, 36px);
   align-items: center;
   padding: clamp(16px, 2.8cqi, 30px);
   border-block: 1px solid var(--line);
@@ -52,8 +50,6 @@
 .template-art svg { width: 100%; max-width: 218px; height: auto; }
 .recent-repository { justify-content: space-between; border-bottom: 1px solid var(--line); padding-block: 10px; }
 @container (max-width: 525px) {
-  .lead .template-art { grid-row: 1; grid-column: 2; min-height: 75px; align-self: start; border: 0; padding: 0; }
-  .explore-card.lead { grid-template-columns: minmax(0,1fr) 64px; }
-  .lead .flow { grid-area: 1 / 1; }
-  .lead .company-counts, .lead .action { grid-column: 1 / -1; }
+  .lead .template-art { display: none; }
+  .explore-card.lead { grid-template-columns: minmax(0, 1fr); }
 }
