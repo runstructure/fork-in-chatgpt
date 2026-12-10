@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fork receipt</title>
+    <!-- app-styles -->
+    <style>
+      body { padding: 12px; }
+      main.card { max-inline-size: 42rem; margin-inline: auto; padding: 16px; }
+      #fork-message:not(:empty), #catalog-status:not(:empty) { margin-block-start: 6px; }
+      dl, dd, ul { margin: 0; }
+      ul { padding-inline-start: 1.25em; }
+      dl > div, li { margin-block-start: 8px; }
+      dt { font-weight: 600; }
+      .catalog {
+        margin-block-start: 12px;
+        padding-block-start: 12px;
+        border-block-start: 1px solid var(--border);
+      }
+      .catalog button { min-block-size: 36px; padding-inline: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <section aria-live="polite">
+        <h1 id="fork-title">Fork receipt</h1>
+        <p id="fork-message">Waiting for the fork result…</p>
+        <dl id="fork-details"></dl>
+      </section>
+      <section class="catalog" aria-label="Forkable companies">
+        <button id="list-forkable" class="btn cursor-interaction" type="button" disabled>
+          List forkable companies
+        </button>
+        <p id="catalog-status" role="status"></p>
+        <ul id="catalog-entries"></ul>
+      </section>
+    </main>
+    <!-- app-script -->
+  </body>
+</html>
