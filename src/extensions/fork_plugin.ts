@@ -202,6 +202,16 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     if (confirmation) return forkPreview(confirmation);
   }
   if (submission.data.action !== "accept") {
+    if (runtime?.config.githubToken) {
+      return {
+        ...forkResult({
+          status: "preview",
+          client_name: forkAnswerDefaults.client_name,
+          message: "Select Review client details in the fork card to continue setup.",
+        }),
+        _meta: { reviewClientDetails: true },
+      };
+    }
     return forkResult({ status: "cancelled", message: "Fork cancelled." });
   }
   if (runtime) return forkResult(await runtime.fork(submission.data.content));

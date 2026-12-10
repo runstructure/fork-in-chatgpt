@@ -6,7 +6,6 @@ import "./explore.css";
 import { DEMO_BASE_REPO } from "../fork/bases.ts";
 import {
   exploreOpenOutputSchema,
-  FORK_FORM_PRESENTATION,
   listForkableOutputSchema,
   type ExploreOpenOutput,
   type ForkableEntry,
@@ -58,28 +57,14 @@ function syncForkButton() {
   forkButton.disabled = !connected;
 }
 
-async function openFork(name: string, repo: string) {
+function openFork(name: string, repo: string) {
   if (!connected || !forkPanel.hidden) return;
 
   selection = { name, repo };
   forkStatus.textContent = "";
-  forkNavigation.disabled = true;
   explore.hidden = true;
   forkPanel.hidden = false;
-  panel.prepare();
-
-  try {
-    const result = await app.callServerTool({
-      name: "fork",
-      arguments: { base_repo: repo },
-      _meta: { [FORK_FORM_PRESENTATION]: "in-card" },
-    });
-    panel.receiveResult(result);
-  } catch {
-    panel.showOpenError();
-  } finally {
-    forkNavigation.disabled = false;
-  }
+  void panel.openDetails(repo);
 }
 
 backToExplore.addEventListener("click", () => {
@@ -140,7 +125,7 @@ function renderCard(entry: ForkableEntry, repo?: string) {
     forkButton = card.querySelector("button")!;
     forkButton.hidden = false;
     forkButton.setAttribute("aria-label", `Fork ${entry.name}`);
-    forkButton.addEventListener("click", () => void openFork(entry.name, repo));
+    forkButton.addEventListener("click", () => openFork(entry.name, repo));
   }
   return card;
 }

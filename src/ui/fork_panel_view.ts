@@ -1,7 +1,9 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { z } from "zod";
 import "./fork_panel.css";
+import { DEMO_BASE_REPO } from "../fork/bases.ts";
 import {
+  FORK_FORM_PRESENTATION,
   forkAnswerDefaults,
   forkAnswersSchema,
   forkOutputSchema,
@@ -15,7 +17,7 @@ import { handleCardLinks } from "./card_links.ts";
 
 const forkTitles = {
   preview: "Fork preview",
-  cancelled: "Fork cancelled",
+  cancelled: "Fork a company",
   unavailable: "Fork unavailable",
   forked: "Company forked",
 };
@@ -44,6 +46,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const repoLink = root.querySelector<HTMLAnchorElement>("#fork-repo")!;
   const commitLink = root.querySelector<HTMLAnchorElement>("#fork-commit")!;
   const linkStatus = root.querySelector<HTMLParagraphElement>("#link-status")!;
+  const reviewDetails = root.querySelector<HTMLButtonElement>("#review-client-details")!;
   const previewDetails = root.querySelector<HTMLDetailsElement>("#preview-details")!;
   const formLabel = root.querySelector<HTMLElement>("#form-label")!;
   const previewForm = root.querySelector<HTMLFormElement>("#preview-form")!;
@@ -65,6 +68,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   let connected = false;
   let confirmation: Confirmation | undefined;
+  let openingDetails = false;
   let submitting = false;
   let currentReceipt: ForkReceipt | undefined;
   let installingPack = false;
@@ -122,17 +126,18 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     syncPackButton();
   }
 
-  function renderResult(result: ForkOutput, nextConfirmation?: Confirmation) {
+  function renderResult(result: ForkOutput, nextConfirmation?: Confirmation, canReview = result.status === "cancelled") {
     const { status, message, receipt } = result;
     const completed = status === "forked";
     confirmation = completed ? undefined : nextConfirmation;
-    forkTitle.textContent = confirmation ? "Fork a company" : forkTitles[status];
+    forkTitle.textContent = confirmation || canReview ? "Fork a company" : forkTitles[status];
     forkMessage.textContent = confirmation
       ? "Confirm the client details to create a new repository from the playbook."
       : message;
     previewDetails.open = Boolean(confirmation);
-    previewDetails.hidden = completed;
-    catalogPanel.hidden = completed || !showCatalog;
+    previewDetails.hidden = completed || canReview;
+    reviewDetails.hidden = !canReview;
+    catalogPanel.hidden = completed || canReview || !showCatalog;
     previewSummary.hidden = true;
     receiptPanel.hidden = !completed || !receipt;
     previewError.textContent = "";
@@ -171,15 +176,16 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const result = parsed.data;
     const offered = _meta?.forkConfirmation;
     const nextConfirmation = readConfirmation(offered);
-    renderResult(result, nextConfirmation);
+    renderResult(result, nextConfirmation, !nextConfirmation &&
+      (result.status === "cancelled" || (result.status === "preview" && _meta?.reviewClientDetails === true)));
     if (result.status !== "forked" && offered !== undefined && !nextConfirmation) {
       forkMessage.textContent = "The confirmation link is invalid. You can still preview your client details here.";
     }
   }
 
   function receiveCancellation() {
-    if (submitting || !receiptPanel.hidden || confirmation) return;
-    renderResult({ status: "cancelled", message: "The ChatGPT form closed. You can preview your client details here." });
+    if (openingDetails || submitting || !receiptPanel.hidden || confirmation) return;
+    renderResult({ status: "cancelled", message: "The native form closed. Select Review client details to continue here." });
   }
 
   installPackButton.addEventListener("click", async () => {
@@ -320,21 +326,41 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   handleCardLinks(app, linkStatus);
 
-  function prepare() {
+  async function openDetails(baseRepo: string) {
+    if (!connected || openingDetails || submitting) return;
+    openingDetails = true;
+    reviewDetails.disabled = true;
+    if (navigation) navigation.disabled = true;
     previewForm.reset();
     currentReceipt = undefined;
     renderResult({ status: "preview", message: "Opening the client details…" });
     forkTitle.textContent = "Fork a company";
     previewDetails.hidden = true;
     forkTitle.focus();
+
+    try {
+      const result = await app.callServerTool({
+        name: "fork",
+        arguments: { base_repo: baseRepo },
+        _meta: { [FORK_FORM_PRESENTATION]: "in-card" },
+      });
+      if (result.isError) throw new Error("The fork form could not be opened");
+      receiveResult(result);
+      if (!confirmation && !previewDetails.hidden) previewDetails.open = true;
+    } catch {
+      renderResult({ status: "cancelled", message: "Couldn’t open the form. Select Review client details to try again." });
+    } finally {
+      openingDetails = false;
+      reviewDetails.disabled = false;
+      if (navigation) navigation.disabled = false;
+    }
   }
 
-  function showOpenError() {
-    renderResult({ status: "unavailable", message: "Couldn’t open the form. Go back and try Fork again." });
-  }
+  reviewDetails.addEventListener("click", () => void openDetails(DEMO_BASE_REPO));
 
   function connectionReady() {
     connected = true;
+    reviewDetails.disabled = false;
     syncPackButton();
     listButton.disabled = !showCatalog;
   }
@@ -345,5 +371,5 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     packStatus.textContent = "Couldn’t connect to ChatGPT to install the GTM Pack.";
   }
 
-  return { receiveInput, receiveResult, receiveCancellation, prepare, showOpenError, connectionReady, connectionFailed };
+  return { receiveInput, receiveResult, receiveCancellation, openDetails, connectionReady, connectionFailed };
 }

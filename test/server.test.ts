@@ -582,7 +582,7 @@ test("the app confirmation is private to the UI and creates one fork on explicit
   type PreviewResult = {
     result: {
       structuredContent: Record<string, unknown>;
-      _meta: { forkConfirmation: { token: string; url: string } };
+      _meta: { forkConfirmation: { token: string; url: string }; reviewClientDetails?: boolean };
       content: Array<{ text: string }>;
     };
   };
@@ -595,8 +595,10 @@ test("the app confirmation is private to the UI and creates one fork on explicit
 
     const declined = await callFork(2, { inputResponses: { fork_answers: { action: "decline" } } });
     const declineResult = (declined.json as PreviewResult).result;
-    assert.equal(declineResult.structuredContent.status, "cancelled");
+    assert.equal(declineResult.structuredContent.status, "preview");
     assert.equal(declineResult._meta?.forkConfirmation, undefined);
+    assert.equal(declineResult._meta?.reviewClientDetails, true);
+    assert.match(declineResult.content[0].text, /Review client details/);
 
     const inCard = await callFork(3, {}, { [FORK_FORM_PRESENTATION]: "in-card" });
     const { result } = inCard.json as PreviewResult;
