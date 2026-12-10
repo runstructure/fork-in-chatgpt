@@ -24,6 +24,8 @@ const reviewBaseSha = document.querySelector<HTMLElement>("#review-base-sha")!;
 const reviewForkSha = document.querySelector<HTMLElement>("#review-fork-sha")!;
 const reviewActions = document.querySelector<HTMLDivElement>("#review-actions")!;
 const applyButton = document.querySelector<HTMLButtonElement>("#apply-update")!;
+const applySpinner = document.querySelector<HTMLElement>("#apply-spinner")!;
+const applyLabel = document.querySelector<HTMLElement>("#apply-label")!;
 const dismissButton = document.querySelector<HTMLButtonElement>("#dismiss-update")!;
 const refreshButton = document.querySelector<HTMLButtonElement>("#refresh-update")!;
 const ledger = document.querySelector<HTMLElement>("#ledger")!;
@@ -51,10 +53,15 @@ const localEditExplanation = "This file has local edits and will be skipped.";
 let forkRepo: string | undefined;
 let reviewedUpdate: GetUpdateOutput | undefined;
 let connected = false;
-let busy = false;
+let pendingAction: "apply" | "refresh" | undefined;
 
 function syncButtons() {
+  const busy = pendingAction !== undefined;
+  const applying = pendingAction === "apply";
   applyButton.disabled = !connected || busy || !reviewedUpdate || reviewedUpdate.up_to_date;
+  applyButton.setAttribute("aria-busy", String(applying));
+  applySpinner.hidden = !applying;
+  applyLabel.textContent = applying ? "Applying update…" : "Take the update";
   dismissButton.disabled = applyButton.disabled;
   refreshButton.disabled = !connected || busy || !forkRepo;
 }
@@ -172,7 +179,7 @@ function renderLedger(result: DestinationCommitLedger, message: string) {
 }
 
 app.ontoolinput = ({ arguments: args }) => {
-  if (forkRepo || busy || !ledger.hidden) return;
+  if (forkRepo || pendingAction || !ledger.hidden) return;
   const input = getUpdateInputSchema.safeParse(args);
   if (input.success) {
     forkRepo = input.data.fork_repo;
@@ -181,7 +188,7 @@ app.ontoolinput = ({ arguments: args }) => {
 };
 
 app.ontoolresult = ({ structuredContent, isError }) => {
-  if (busy || reviewedUpdate || !ledger.hidden) return;
+  if (pendingAction || reviewedUpdate || !ledger.hidden) return;
   const result = getUpdateOutputSchema.safeParse(structuredContent);
   if (result.success && !isError && (!forkRepo || result.data.fork_repo.toLowerCase() === forkRepo.toLowerCase())) {
     renderReview(result.data);
@@ -191,12 +198,12 @@ app.ontoolresult = ({ structuredContent, isError }) => {
 };
 
 app.ontoolcancelled = () => {
-  if (busy || reviewedUpdate || !ledger.hidden) return;
+  if (pendingAction || reviewedUpdate || !ledger.hidden) return;
   showRefresh("Playbook update cancelled", "Review the diff when you’re ready.");
 };
 
 applyButton.addEventListener("click", async () => {
-  if (!reviewedUpdate || reviewedUpdate.up_to_date || busy || !connected) return;
+  if (!reviewedUpdate || reviewedUpdate.up_to_date || pendingAction || !connected) return;
   const update = reviewedUpdate;
   const args: ApplyUpdateInput = {
     fork_repo: update.fork_repo,
@@ -204,8 +211,8 @@ applyButton.addEventListener("click", async () => {
     expected_fork_sha: update.fork_sha,
   };
 
-  busy = true;
-  status.textContent = "Applying the approved update…";
+  pendingAction = "apply";
+  status.textContent = "Approval received. Updating the fork and checking the playbook…";
   syncButtons();
 
   try {
@@ -236,22 +243,22 @@ applyButton.addEventListener("click", async () => {
   } catch {
     showRefresh("Update result unavailable", "Couldn’t verify the update result. Refresh the diff before trying again.");
   } finally {
-    busy = false;
+    pendingAction = undefined;
     syncButtons();
     title.focus();
   }
 });
 
 dismissButton.addEventListener("click", () => {
-  if (busy || !reviewedUpdate) return;
+  if (pendingAction || !reviewedUpdate) return;
   showRefresh("Update deferred", "You can review the update again when you’re ready.", "Review update");
   refreshButton.focus();
 });
 
 refreshButton.addEventListener("click", async () => {
-  if (!forkRepo || busy || !connected) return;
+  if (!forkRepo || pendingAction || !connected) return;
   const repo = forkRepo;
-  busy = true;
+  pendingAction = "refresh";
   status.textContent = "Loading the latest diff…";
   syncButtons();
 
@@ -265,7 +272,7 @@ refreshButton.addEventListener("click", async () => {
   } catch {
     showRefresh("Playbook update unavailable", "Couldn’t refresh the update diff. Try again.");
   } finally {
-    busy = false;
+    pendingAction = undefined;
     syncButtons();
     title.focus();
   }

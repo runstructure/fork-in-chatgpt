@@ -25,7 +25,10 @@
             <div><dt>Fork revision</dt><dd><code id="review-fork-sha" class="mono"></code></dd></div>
           </dl>
           <div id="review-actions" class="row" hidden>
-            <button id="apply-update" class="action primary" type="button" disabled>Take the update</button>
+            <button id="apply-update" class="action primary" type="button" disabled>
+              <span id="apply-spinner" aria-hidden="true" hidden></span>
+              <span id="apply-label">Take the update</span>
+            </button>
             <button id="dismiss-update" class="action" type="button" disabled>Not now</button>
           </div>
         </section>
