@@ -11,6 +11,7 @@ import { createFork } from "../src/fork/fork.ts";
 import { IDENTITY_FILES } from "../src/fork/identity.ts";
 import { creationDescription, creationId, MANIFEST_PATH } from "../src/fork/manifest.ts";
 import { installPack } from "../src/fork/pack.ts";
+import type { PackId } from "../src/fork/pack_catalog.ts";
 import { forkAnswerDefaults, installPackOutputSchema } from "../src/fork/types.ts";
 
 const maple = "runstructure/maple-vet";
@@ -25,8 +26,8 @@ const expectedFiles = [
   "departments/marketing/processes/outbound-review.md",
 ];
 const routine = (body: string) => `---\ntype: routine\n---\n\n# Routine\n\n${body}\n`;
-const packRequest = (fork_repo: string) => ({ fork_repo, pack_id: "gtm-outbound" as const });
-const installFailure = /^Error: Could not install the GTM pack\.$/;
+const packRequest = (fork_repo: string, pack_id: PackId = "gtm-outbound") => ({ fork_repo, pack_id });
+const installFailure = /^Error: Could not install GTM Pack\.$/;
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
@@ -46,7 +47,7 @@ function commit(dir: string, message: string): string {
   return git(dir, "rev-parse", "HEAD").trim();
 }
 
-test("GTM installs are pinned, checked, and safe to replay", async (t) => {
+test("pack installs are opt-in, additive, pinned, and safe to replay", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "structure-pack-test-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const remotes = path.join(root, "remotes");
@@ -169,7 +170,7 @@ test("GTM installs are pinned, checked, and safe to replay", async (t) => {
   await assert.rejects(installPack(config, packRequest(collision)), installFailure);
   assert.equal(requests.at(-1), `/repos/${collision}`);
   descriptions.set(collision, { description: creationDescription(config, collision, id), private: true });
-  const conflictFailure = /^Error: The GTM pack conflicts with existing marketing files\.$/;
+  const conflictFailure = /^Error: GTM Pack conflicts with existing playbook files\.$/;
   await assert.rejects(installPack(config, packRequest(collision)), conflictFailure);
   assert.equal(tip(collision), collisionHead);
   await fs.unlink(path.join(collisionLocal, expectedFiles[0], "notes.md"));
@@ -223,6 +224,19 @@ test("GTM installs are pinned, checked, and safe to replay", async (t) => {
   assert.deepEqual(current.still_mentions_original, ["routines/bright-smile-reference.md"]);
   assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), { receipt: current, reused: true });
   assert.equal(tip(maple), newHead);
+
+  const partners = await installPack(config, packRequest(maple, "referral-partners"));
+  assert.equal(partners.status, "installed");
+  assert.equal(partners.receipt.playbook_count, 35);
+  assert.deepEqual(partners.receipt.pack_ids, ["gtm-outbound", "referral-partners"]);
+  assert.equal(git(remote(maple), "rev-parse", "main^").trim(), newHead);
+  assert.throws(() => git(remote(maple), "cat-file", "-e", "main:departments/people/mission.md"));
+  const onboarding = await installPack(config, packRequest(maple, "team-onboarding"));
+  assert.equal(onboarding.status, "installed");
+  assert.equal(onboarding.receipt.playbook_count, 38);
+  assert.deepEqual(onboarding.receipt.pack_ids, ["gtm-outbound", "referral-partners", "team-onboarding"]);
+  assert.equal((await installPack(config, packRequest(maple, "referral-partners"))).status, "already_installed");
+  assert.equal(tip(maple), onboarding.receipt.fork_commit_sha);
 
   await write(oakLocal, localRoutine, routine("Concurrent work on the default branch."));
   const concurrentHead = commit(oakLocal, "Concurrent local commit");

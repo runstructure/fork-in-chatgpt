@@ -2,6 +2,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import { z } from "zod";
 import "./fork_panel.css";
 import { DEMO_BASE_REPO } from "../fork/bases.ts";
+import { packs, type PackId } from "../fork/pack_catalog.ts";
 import {
   FORK_FORM_PRESENTATION,
   forkAnswerDefaults,
@@ -14,7 +15,7 @@ import {
   type InstallPackInput,
 } from "../fork/types.ts";
 import { handleCardLinks } from "./card_links.ts";
-import { formatGtmPackCounts, GTM_PACK_ID, readGtmPackResult } from "./gtm_pack.ts";
+import { formatPackCounts, readPackResult } from "./pack_receipt.ts";
 
 const forkTitles = {
   preview: "Fork preview",
@@ -40,8 +41,8 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const identityCount = root.querySelector<HTMLElement>("#identity-count")!;
   const privateCount = root.querySelector<HTMLElement>("#private-count")!;
   const packPanel = root.querySelector<HTMLElement>("#pack-panel")!;
-  const packDescription = root.querySelector<HTMLParagraphElement>("#pack-description")!;
-  const installPackButton = root.querySelector<HTMLButtonElement>("#install-pack")!;
+  const packList = root.querySelector<HTMLElement>("#receipt-pack-options")!;
+  const packTemplate = root.querySelector<HTMLTemplateElement>("#receipt-pack-option")!;
   const packSummary = root.querySelector<HTMLParagraphElement>("#pack-summary")!;
   const packStatus = root.querySelector<HTMLParagraphElement>("#pack-status")!;
   const repoLink = root.querySelector<HTMLAnchorElement>("#fork-repo")!;
@@ -72,7 +73,19 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   let openingDetails = false;
   let submitting = false;
   let currentReceipt: ForkReceipt | undefined;
-  let installingPack = false;
+  let installingPack: PackId | undefined;
+
+  const packOptions = packs.map((pack) => {
+    const row = packTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    const button = row.querySelector<HTMLButtonElement>("button")!;
+    const installedStatus = row.querySelector<HTMLSpanElement>("span")!;
+    row.querySelector("h3")!.textContent = pack.name;
+    row.querySelector("p")!.textContent = `${pack.description} Adds ${pack.fileCount} files.`;
+    button.textContent = `Install ${pack.name}`;
+    button.addEventListener("click", () => void installPack(pack));
+    packList.append(row);
+    return { pack, button, installedStatus };
+  });
 
   function readConfirmation(value: unknown): Confirmation | undefined {
     const result = confirmationSchema.safeParse(value);
@@ -86,17 +99,22 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     return { url: endpoint.href, token: result.data.token };
   }
 
-  function syncPackButton() {
-    installPackButton.disabled = !connected || installingPack;
-    installPackButton.textContent = installingPack ? "Installing GTM Pack…" : "+ Install GTM Pack";
+  function syncPackButtons() {
+    for (const { pack, button, installedStatus } of packOptions) {
+      const installed = currentReceipt?.pack_ids.includes(pack.id) ?? false;
+      button.hidden = installed;
+      button.disabled = !connected || Boolean(installingPack) || currentReceipt?.check_errors !== 0;
+      button.textContent = installingPack === pack.id ? `Installing ${pack.name}…` : `Install ${pack.name}`;
+      installedStatus.hidden = !installed;
+    }
   }
 
   function renderReceipt(receipt: ForkReceipt) {
     currentReceipt = receipt;
-    const packInstalled = receipt.pack_ids.includes(GTM_PACK_ID);
+    const packsInstalled = receipt.pack_ids.length > 0;
     forkTitle.textContent = `${receipt.client_name} fork receipt`;
     playbookCount.textContent = String(receipt.playbook_count);
-    playbookNote.textContent = packInstalled ? "Playbook files" : "Playbook files copied";
+    playbookNote.textContent = packsInstalled ? "Playbook files" : "Playbook files copied";
     identityCount.textContent = String(receipt.identity_count);
     privateCount.textContent = String(receipt.skipped_private_count);
     const errors = receipt.check_errors;
@@ -109,20 +127,17 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       : `${flagged} ${flagged === 1 ? "file mentions" : "files mention"} the original client`;
     namesStatus.className = flagged === 0 ? "badge verified" : "badge attention";
     repoLink.href = receipt.fork_url;
-    repoLink.textContent = receipt.fork_repo;
     commitLink.href = new URL(`/${receipt.fork_repo}/commit/${receipt.fork_commit_sha}`, "https://github.com").href;
-    commitLink.textContent = `Commit ${receipt.fork_commit_sha.slice(0, 7)}`;
+    commitLink.textContent = `View commit ${receipt.fork_commit_sha.slice(0, 7)}`;
 
-    packPanel.hidden = !packInstalled && errors !== 0;
-    packDescription.hidden = packInstalled;
-    installPackButton.hidden = packInstalled;
-    packSummary.hidden = !packInstalled;
-    if (packInstalled) {
-      packSummary.textContent = formatGtmPackCounts(receipt);
+    packPanel.hidden = !packsInstalled && errors !== 0;
+    packSummary.hidden = !packsInstalled;
+    if (packsInstalled) {
+      packSummary.textContent = formatPackCounts(receipt);
       packSummary.className = errors === 0 ? "badge verified" : "badge attention";
     }
     packStatus.textContent = "";
-    syncPackButton();
+    syncPackButtons();
   }
 
   function renderResult(result: ForkOutput, nextConfirmation?: Confirmation, canReview = result.status === "cancelled") {
@@ -149,11 +164,12 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     if (completed && receipt) renderReceipt(receipt);
   }
 
-  function renderPackResult(structuredContent: unknown, isError?: boolean): boolean {
+  function renderPackResult(structuredContent: unknown, isError?: boolean, expectedPack?: PackId): boolean {
     if (isError) return false;
-    const result = readGtmPackResult(structuredContent, currentReceipt?.fork_repo);
+    const result = readPackResult(structuredContent, currentReceipt?.fork_repo, expectedPack);
     if (!result) return false;
     const { receipt, message } = result;
+    if (currentReceipt?.pack_ids.some((id) => !receipt.pack_ids.includes(id))) return false;
 
     renderResult({ status: "forked", message, receipt });
     return true;
@@ -201,31 +217,31 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     renderResult({ status: "cancelled", message: "The native form closed. Select Review client details to continue here." });
   }
 
-  installPackButton.addEventListener("click", async () => {
+  async function installPack(pack: typeof packs[number]) {
     const receipt = currentReceipt;
-    if (!connected || installingPack || !receipt || receipt.check_errors !== 0 || receipt.pack_ids.includes(GTM_PACK_ID)) return;
+    if (!connected || installingPack || !receipt || receipt.check_errors !== 0 || receipt.pack_ids.includes(pack.id)) return;
 
-    const args: InstallPackInput = { fork_repo: receipt.fork_repo, pack_id: GTM_PACK_ID };
-    installingPack = true;
+    const args: InstallPackInput = { fork_repo: receipt.fork_repo, pack_id: pack.id };
+    installingPack = pack.id;
     if (navigation) navigation.disabled = true;
     packStatus.className = "muted";
-    packStatus.textContent = "Installing the marketing files…";
-    syncPackButton();
+    packStatus.textContent = `Installing ${pack.name} and checking the playbook…`;
+    syncPackButtons();
 
     try {
       const result = await app.callServerTool({ name: "install_pack", arguments: args });
-      if (!renderPackResult(result.structuredContent, result.isError)) throw new Error("Invalid install_pack result");
+      if (!renderPackResult(result.structuredContent, result.isError, pack.id)) throw new Error("Invalid install_pack result");
     } catch {
-      if (!currentReceipt?.pack_ids.includes(GTM_PACK_ID)) {
+      if (!currentReceipt?.pack_ids.includes(pack.id)) {
         packStatus.className = "error";
-        packStatus.textContent = "Couldn’t verify the GTM Pack install. Try again.";
+        packStatus.textContent = `Couldn’t verify the ${pack.name} install. Try again.`;
       }
     } finally {
-      installingPack = false;
+      installingPack = undefined;
       if (navigation) navigation.disabled = false;
-      syncPackButton();
+      syncPackButtons();
     }
-  });
+  }
 
   for (const [name, value] of Object.entries(forkAnswerDefaults)) {
     const field = previewForm.elements.namedItem(name);
@@ -395,14 +411,14 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   function connectionReady() {
     connected = true;
     reviewDetails.disabled = false;
-    syncPackButton();
+    syncPackButtons();
     listButton.disabled = !showCatalog;
   }
 
   function connectionFailed() {
     catalogStatus.textContent = "Couldn’t connect to ChatGPT.";
     packStatus.className = "error";
-    packStatus.textContent = "Couldn’t connect to ChatGPT to install the GTM Pack.";
+    packStatus.textContent = "Couldn’t connect to ChatGPT to install packs.";
   }
 
   return { receiveInput, receiveResult, receiveCancellation, openDetails, connectionReady, connectionFailed };

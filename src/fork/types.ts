@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DEMO_BASE_REPO } from "./bases.ts";
+import { packIds } from "./pack_catalog.ts";
 
 const repoSlug = z.string().regex(/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i);
 const count = z.number().int().nonnegative();
@@ -37,6 +38,8 @@ export const forkAnswerDefaults = {
   about: "A two-vet clinic for dogs and cats in Portland.",
 } satisfies z.input<typeof forkAnswersSchema>;
 
+export const packIdSchema = z.enum(packIds);
+
 export const forkReceiptSchema = z.strictObject({
   base_repo: repoSlug,
   base_name: z.string(),
@@ -50,7 +53,7 @@ export const forkReceiptSchema = z.strictObject({
   skipped_private_count: count,
   still_mentions_original: filePaths,
   check_errors: count,
-  pack_ids: z.array(z.literal("gtm-outbound")),
+  pack_ids: z.array(packIdSchema),
 });
 
 export const forkOutputSchema = z.strictObject({
@@ -62,7 +65,7 @@ export const forkOutputSchema = z.strictObject({
 
 export const installPackInputSchema = z.strictObject({
   fork_repo: repoSlug,
-  pack_id: z.literal("gtm-outbound"),
+  pack_id: packIdSchema,
 });
 export const installPackOutputSchema = z.strictObject({
   status: z.enum(["installed", "already_installed"]),

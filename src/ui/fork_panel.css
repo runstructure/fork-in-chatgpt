@@ -29,21 +29,31 @@
 .band-note { font-size: 13px; color: #475569; }
 .private .band-note { color: #e2e8f0; }
 
-.pack-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
+.fork-next {
   padding: 12px;
   border: 1px solid #bfdbfe;
   border-radius: 10px;
   background: #eff6ff;
 }
 
-.pack-panel h2 { color: #1e3a8a; }
-.pack-panel p { font-size: 13px; }
-#pack-status { flex-basis: 100%; }
+.fork-next a.action { text-decoration: none; }
+
+.receipt-pack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.receipt-pack > .flow { flex: 1 1 200px; }
+.receipt-pack h3 { margin: 0; font-size: 15px; }
+.receipt-pack p { font-size: 13px; }
+#pack-summary { justify-self: start; }
 
 #preview-details summary { cursor: pointer; font-weight: 700; }
 #preview-form { display: grid; gap: 8px; margin-block-start: 10px; }

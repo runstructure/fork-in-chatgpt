@@ -33,9 +33,11 @@ authentication set to **None**.
    companies are previews. **Search playbooks and packs** identifies the
    current gallery. Use the starter prompt in a fresh Work chat if the desktop
    sidebar has kept an earlier gallery open.
-4. Search for **GTM Pack** or **outbound** to find the marketing pack. Choose
-   **Install on a fork**, enter the destination repository, and use
-   **Install GTM Pack** when ready. The result links to the destination commit.
+4. Search for **GTM Pack**, **Referral Partners**, or **Team Onboarding** to find
+   the corresponding pack. Choose **Install on a fork**, enter the destination
+   repository, and select that pack’s install button when ready. On the fork
+   receipt, **Optional packs** shows what's installed and **Open playbook on
+   GitHub** opens the destination repository.
 
 ## One-minute recording
 

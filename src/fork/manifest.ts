@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 import type { ServerConfig } from "../config.ts";
 import { DEMO_BASE_REPO } from "./bases.ts";
+import { packIdSchema } from "./types.ts";
 import {
   api, branchHead, DEMO_SEED_TAG, demoFork, LEGACY_DEMO_FORK, readRemoteText, readRemoteTree, repoInfo, SHA_RE,
   type RepoInfo, type Tree,
@@ -16,7 +17,7 @@ const manifestFields = {
   base_tag: z.literal(DEMO_SEED_TAG),
   forked_at: z.iso.datetime(),
   bands: z.strictObject({ runs: count, identity: count, excluded_private: count }),
-  pack_ids: z.array(z.literal("gtm-outbound")).optional(),
+  pack_ids: z.array(packIdSchema).optional(),
 };
 const legacyManifestSchema = z.strictObject(manifestFields);
 const createdManifestSchema = z.strictObject({

@@ -315,8 +315,8 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       const installPack = runtime.operations.installPack;
       if (installPack) {
         registerAppTool(server, "install_pack", {
-          title: "Install GTM Pack",
-          description: "Add four GTM playbook files to the selected fork after the user approves installation.",
+          title: "Install a playbook pack",
+          description: "Install the GTM Pack, Referral Partners, or Team Onboarding on the selected fork after the user approves installation.",
           inputSchema: installPackInputSchema,
           outputSchema: installPackOutputSchema,
           annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -331,7 +331,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
           } catch {
             return {
               isError: true,
-              content: [{ type: "text", text: "The GTM Pack could not be installed. Check the fork and any existing marketing files." }],
+              content: [{ type: "text", text: "The pack could not be installed. Check access to the fork and whether its playbook already uses the pack’s file paths." }],
             };
           }
         });

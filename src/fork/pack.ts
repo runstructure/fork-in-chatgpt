@@ -9,6 +9,8 @@ import { mentionsOriginal } from "./identity.ts";
 import {
   MANIFEST_PATH, manifestClientName, manifestText, parseManifest, readForkRevision, type ForkRevision,
 } from "./manifest.ts";
+import { optionalPackDocuments } from "./optional_pack_documents.ts";
+import { packs, type PackId } from "./pack_catalog.ts";
 import {
   commitAll, compileAndCheck, DEMO_BASE_NAME, fetchSnapshot, git, initGit, pushWithLease,
   readGitText, readGitTree, repoInfo, sameEntry, withWorkspace, writeText, type Tree,
@@ -17,13 +19,15 @@ import {
   forkReceiptSchema, installPackInputSchema, installPackOutputSchema, type ForkReceipt, type InstallPackInput, type InstallPackOutput,
 } from "./types.ts";
 
-const PACK_ID = "gtm-outbound" as const;
-const MARKETING_AGENTS = "departments/marketing/AGENTS.md";
+const PACK_DEPARTMENT_AGENTS = /^departments\/(?:marketing|partnerships|people)\/AGENTS\.md$/;
 
 // Adapted from Structure's marketing templates for an approval-led outbound playbook.
-function packFiles(date: string) {
+function packFiles(packId: PackId, date: string) {
   const doc = (type: "mission" | "canon" | "process", title: string, body: string) =>
     `---\ntype: ${type}\nstanding: draft\nowner: owner\nupdated: ${date}\n---\n\n# ${title}\n\n${body}\n`;
+  if (packId !== "gtm-outbound") {
+    return new Map(optionalPackDocuments[packId].map(({ path, type, title, body }) => [path, doc(type, title, body)]));
+  }
   return new Map([
     ["departments/marketing/mission.md", doc("mission", "Marketing Mission",
       "Build a small, measurable pipeline of qualified conversations. Start with one audience and one outreach channel. The owner reviews each proposed campaign before it goes out.")],
@@ -39,7 +43,7 @@ function packFiles(date: string) {
 class PackConflict extends Error {}
 
 function isGenerated(file: string): boolean {
-  return isGeneratedPath(file) || file === MARKETING_AGENTS;
+  return isGeneratedPath(file) || PACK_DEPARTMENT_AGENTS.test(file);
 }
 
 async function checkoutFork(config: ServerConfig, dir: string, fork: ForkRevision): Promise<Tree> {
@@ -82,8 +86,9 @@ async function receipt(dir: string, fork: ForkRevision, checkErrors: number): Pr
   });
 }
 
-export async function readInstalledPackReceipt(config: ServerConfig, fork: ForkRevision): Promise<ForkReceipt | undefined> {
-  if (!fork.manifest.pack_ids?.includes(PACK_ID)) return;
+export async function readInstalledPackReceipt(config: ServerConfig, fork: ForkRevision, packId?: PackId): Promise<ForkReceipt | undefined> {
+  const installed = fork.manifest.pack_ids;
+  if (!installed?.length || (packId && !installed.includes(packId))) return;
   return await withWorkspace(config, async (workspace) => {
     const dir = path.join(workspace, "destination");
     const tree = await checkoutFork(config, dir, fork);
@@ -124,22 +129,24 @@ async function verifyCommit(dir: string, before: Tree, after: Tree, writes: Map<
   }
 }
 
-function alreadyInstalled(current: ForkReceipt): InstallPackOutput {
-  return { status: "already_installed", receipt: current, installed_files: [], message: "The GTM pack is already installed." };
+function alreadyInstalled(current: ForkReceipt, name: string): InstallPackOutput {
+  return { status: "already_installed", receipt: current, installed_files: [], message: `${name} is already installed.` };
 }
 
 export async function installPack(config: ServerConfig, input: InstallPackInput): Promise<InstallPackOutput> {
+  const pack = packs.find(({ id }) => id === input.pack_id);
+  const name = pack?.name ?? "the pack";
   try {
-    const { fork_repo } = installPackInputSchema.parse(input);
+    const { fork_repo, pack_id } = installPackInputSchema.parse(input);
     if (!config.githubToken) throw new Error("Missing GitHub write credentials.");
     const fork = await readForkRevision(config, fork_repo);
-    const installed = await readInstalledPackReceipt(config, fork);
-    if (installed) return alreadyInstalled(installed);
+    const installed = await readInstalledPackReceipt(config, fork, pack_id);
+    if (installed) return alreadyInstalled(installed, name);
 
     return await withWorkspace(config, async (workspace) => {
       const dir = path.join(workspace, "destination");
       const before = await checkoutFork(config, dir, fork);
-      const files = packFiles(new Date().toISOString().slice(0, 10));
+      const files = packFiles(pack_id, new Date().toISOString().slice(0, 10));
       const targets = [...files.keys()];
       for (const file of before.keys()) {
         const existing = file.toLowerCase();
@@ -152,17 +159,17 @@ export async function installPack(config: ServerConfig, input: InstallPackInput)
       const manifest = {
         ...fork.manifest,
         bands: { ...fork.manifest.bands, runs: fork.manifest.bands.runs + files.size },
-        pack_ids: [PACK_ID],
+        pack_ids: [...fork.manifest.pack_ids ?? [], pack_id],
       };
       const writes = new Map([...files, [MANIFEST_PATH, manifestText(manifest)]]);
       for (const [file, text] of writes) await writeText(dir, file, text);
       await compileAndCheck(config, dir);
-      const sha = await commitAll(dir, "Install the Structure GTM pack");
+      const sha = await commitAll(dir, `Install ${name}`);
       const tree = await readGitTree(dir, sha);
       await verifyCommit(dir, before, tree, writes);
       const result = installPackOutputSchema.parse({
         status: "installed", receipt: await receipt(dir, { ...fork, sha, tree, manifest }, 0),
-        installed_files: targets, message: "Installed the GTM pack.",
+        installed_files: targets, message: `Installed ${name}.`,
       });
 
       const info = await repoInfo(config, fork.repo);
@@ -171,14 +178,14 @@ export async function installPack(config: ServerConfig, input: InstallPackInput)
       try {
         await pushWithLease(config, dir, fork.repo, fork.branch, fork.sha, sha);
       } catch (error) {
-        const current = await readInstalledPackReceipt(config, await readForkRevision(config, fork.repo));
-        if (current) return alreadyInstalled(current);
+        const current = await readInstalledPackReceipt(config, await readForkRevision(config, fork.repo), pack_id);
+        if (current) return alreadyInstalled(current, name);
         throw error;
       }
       return result;
     });
   } catch (error) {
-    if (error instanceof PackConflict) throw new Error("The GTM pack conflicts with existing marketing files.");
-    throw new Error("Could not install the GTM pack.");
+    if (error instanceof PackConflict) throw new Error(`${name} conflicts with existing playbook files.`);
+    throw new Error(`Could not install ${name}.`);
   }
 }
