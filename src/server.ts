@@ -4,6 +4,7 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadConfig, type ServerConfig } from "./config.ts";
 import { EventRegistry } from "./events/registry.ts";
+import { isForkBaseRepo } from "./fork/bases.ts";
 import { verifyGitHubWebhookSignature } from "./github.ts";
 import {
   createStructureMcpServer,
@@ -103,7 +104,7 @@ export function createHostedMcpApp(
     const repo = repoObj?.full_name;
     const ref = typeof payload.ref === "string" ? payload.ref : "";
     const defaultBranch = repoObj?.default_branch ?? "main";
-    if (!repo || ref !== `refs/heads/${defaultBranch}`) return;
+    if (!repo || isForkBaseRepo(repo) || ref !== `refs/heads/${defaultBranch}`) return;
 
     const rawCommits = Array.isArray(payload.commits)
       ? (payload.commits as Array<{

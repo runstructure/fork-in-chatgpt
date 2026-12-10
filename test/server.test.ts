@@ -267,6 +267,37 @@ test("MCP Events subscribe (with verification challenge) -> GitHub push -> signe
     assert.equal(parsedBody.data.repo, "runstructure/demo-co");
     assert.deepEqual(parsedBody.data.changedFiles, ["routines/weekly.md"]);
 
+    // A protected base never emits the raw push, even for an existing subscriber.
+    const baseRepo = "RunStructure/Bright-Smile-Dental";
+    const baseSub = await mcpPost(baseUrl, {
+      jsonrpc: "2.0",
+      id: 102,
+      method: "events/subscribe",
+      params: {
+        name: "company.push",
+        arguments: { repo: baseRepo },
+        delivery: { mode: "webhook", url: callbackUrl, secret: signingSecret },
+      },
+    });
+    assert.ok((baseSub.json as { result?: { id?: string } }).result?.id);
+    const basePush = JSON.stringify({
+      ref: "refs/heads/main",
+      after: "abcd1234",
+      repository: { full_name: baseRepo, default_branch: "main" },
+      commits: [{ message: "Synthetic record", added: ["records/synthetic.md"] }],
+    });
+    const basePushResponse = await fetch(`${baseUrl}/webhooks/github`, {
+      method: "POST",
+      headers: {
+        "X-GitHub-Event": "push",
+        "X-GitHub-Delivery": "deliv-protected",
+        "X-Hub-Signature-256": `sha256=${crypto.createHmac("sha256", "test-gh-secret").update(basePush).digest("hex")}`,
+      },
+      body: basePush,
+    });
+    assert.equal(basePushResponse.status, 202);
+    assert.equal(received.length, 1);
+
     // 5. Unsubscribe using OpenAI's { name, arguments, delivery } shape
     const unsub = await mcpPost(baseUrl, {
       jsonrpc: "2.0",

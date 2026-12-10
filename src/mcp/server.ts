@@ -6,6 +6,7 @@ import { OpenAIExtensions } from "@openai/mcp-extensions/server";
 import { z } from "zod";
 import type { ServerConfig } from "../config.ts";
 import type { EventRegistry } from "../events/registry.ts";
+import { isForkBaseRepo } from "../fork/bases.ts";
 import {
   createPullRequest,
   getRepoDefaultBranch,
@@ -77,7 +78,11 @@ function resolveRepo(inputRepo: string | undefined, config: ServerConfig): strin
       'Missing "repo" parameter (expected "owner/repo") and GITHUB_DEFAULT_REPO is not configured.',
     );
   }
-  return normalizeRepo(chosen);
+  const repo = normalizeRepo(chosen);
+  if (isForkBaseRepo(repo)) {
+    throw new Error("General-purpose company tools are disabled for fork bases.");
+  }
+  return repo;
 }
 
 export function createStructureMcpServer(deps: McpRuntimeDeps): McpServer {
