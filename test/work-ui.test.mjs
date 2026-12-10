@@ -244,6 +244,8 @@ test("chat review opens in place and only the separate GitHub publish button sub
   await frame.getByRole("button", { name: "Install Team Onboarding" }).click();
   await frame.getByText("28 from template + 3 from packs", { exact: true }).waitFor();
   assert.equal(await frame.locator("#playbook-count").textContent(), "31");
+  assert.equal(await frame.locator("#fork-revision").textContent(), movedForkSha.slice(0, 7));
+  assert.equal(await frame.locator("#source-revision").getAttribute("title"), receipt.seed_sha);
   await frame.getByRole("button", { name: "Install Go-to-market" }).waitFor();
   await frame.getByRole("button", { name: "Install Referral Partners" }).waitFor();
   assert.equal(await frame.getByRole("button", { name: "Install Team Onboarding" }).count(), 0);

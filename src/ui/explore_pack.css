@@ -1,4 +1,4 @@
-.explore-pack-card { min-width: 0; align-content: start; padding: 15px; border: 1px solid var(--line); background: var(--glass-pane); border-radius: 9px; box-shadow: var(--glass-edge); }
+.explore-pack-card { min-width: 0; align-content: start; padding: 15px; border: 1px solid var(--line); background: var(--glass-pane); border-radius: 4px; }
 .explore-pack-title { gap: 4px 10px; }
 .explore-pack-title h3 { font: 600 20px/1.2 var(--sans); }
 .explore-pack-title .badge { font-family: var(--mono); }

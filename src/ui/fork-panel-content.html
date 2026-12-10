@@ -13,28 +13,28 @@
 <div id="fork-receipt" class="stack" hidden>
   <section class="fork-map" aria-label="Fork map">
     <div class="source-node">
-      <div class="node-heading"><span class="node-dot"></span><span id="source-kind">Source template</span></div>
-      <div class="source-ref"><strong id="source-name"></strong><code id="source-revision"></code></div>
+      <div class="node-heading"><span id="source-kind">Source template</span><code id="source-revision"></code></div>
+      <strong id="source-name"></strong>
       <dl class="source-private">
         <div class="map-stat private">
           <dt id="private-kind">Private records</dt>
-          <dd id="private-count" class="figure"></dd>
+          <dd class="figure"><span id="private-count"></span><span class="file-marks" aria-hidden="true"></span></dd>
           <dd class="band-note"><i class="lock" aria-hidden="true"></i>Kept at the source</dd>
         </div>
       </dl>
     </div>
     <div class="map-bridge" aria-hidden="true"><i></i></div>
     <div class="fork-node">
-      <div class="node-heading"><span class="node-dot"></span>In this fork</div>
+      <div class="node-heading">In this fork<code id="fork-revision"></code></div>
       <dl class="fork-contents">
         <div class="map-stat playbook">
           <dt id="operating-kind">Operating files</dt>
-          <dd id="playbook-count" class="figure"></dd>
+          <dd class="figure"><span id="playbook-count"></span><span class="file-marks" aria-hidden="true"></span></dd>
           <dd id="playbook-note" class="band-note"></dd>
         </div>
         <div class="map-stat identity">
           <dt id="identity-kind">Identity files</dt>
-          <dd id="identity-count" class="figure"></dd>
+          <dd class="figure"><span id="identity-count"></span><span class="file-marks" aria-hidden="true"></span></dd>
           <dd id="identity-note" class="band-note"></dd>
         </div>
       </dl>

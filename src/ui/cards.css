@@ -11,12 +11,8 @@
   --accent-dark: #bb2033;
   --blue: #225f91;
   --rule: #3d9be3;
-  --glass-field:
-    radial-gradient(ellipse at 64% -115%, transparent 66%, #ffffffb0 67%, #c3deed80 70%, transparent 74%),
-    radial-gradient(ellipse at 9% 110%, #96cde8b3, transparent 56%),
-    linear-gradient(121deg, #dcebf7, #d1e5f4 37%, #f6fbff 60%, #dce6f4 88%, #c5daee);
-  --glass-pane: linear-gradient(133deg, #ffffffed, #f8fcffb8);
-  --glass-edge: inset 0 1px 1px #fff, inset 0 -1px 1px #ffffffa8, 0 3px 10px #1b456a12;
+  --glass-field: #eaf1f5;
+  --glass-pane: rgb(255 255 255 / 76%);
   --sans: Inter, system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
@@ -42,9 +38,8 @@ body { margin: 0; padding: 0; background: transparent; }
   min-inline-size: 0;
   padding: var(--inset);
   border: 1px solid var(--line);
-  border-radius: 15px;
-  background: linear-gradient(147deg, #fff 15%, #f8fbfd 62%, #eff4f8);
-  box-shadow: inset 0 1px 2px white;
+  border-radius: 8px;
+  background: #fcfdfe;
   overflow-wrap: anywhere;
 }
 .surface :is(h1, h2, h3, p, pre, ul, dl, dd) { margin: 0; }
@@ -79,8 +74,8 @@ body { margin: 0; padding: 0; background: transparent; }
   margin: calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0;
   padding: 10px var(--inset);
   border-bottom: 1px solid var(--line);
-  border-radius: 14px 14px 0 0;
-  background: linear-gradient(105deg, white 22%, #f1f6fa);
+  border-radius: 7px 7px 0 0;
+  background: var(--paper);
 }
 .brand { display: inline-flex; align-items: center; gap: 6px; font: 750 18px/1 var(--sans); letter-spacing: -.055em; }
 .brand svg { display: block; width: 28px; height: 28px; }
@@ -118,10 +113,9 @@ body { margin: 0; padding: 0; background: transparent; }
 .action:hover { border-color: var(--ink); background: var(--stock); }
 .surface .action.primary {
   border-color: var(--accent-dark);
-  border-radius: 7px;
+  border-radius: 4px;
   color: white;
-  background: linear-gradient(var(--accent), #cf2537);
-  box-shadow: inset 0 1px 1px #ffffff40, 0 2px 4px #8a1a271a;
+  background: var(--accent);
 }
 .surface .action.primary:hover { background: var(--accent-dark); }
 .surface .action:disabled { opacity: .6; cursor: default; }

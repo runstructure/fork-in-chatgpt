@@ -39,6 +39,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 } = {}) {
   const forkMasthead = root.querySelector<HTMLElement>("#fork-masthead")!;
   const edition = root.querySelector<HTMLElement>("#fork-edition")!;
+  const forkRevision = root.querySelector<HTMLElement>("#fork-revision")!;
   const sourceName = root.querySelector<HTMLElement>("#source-name")!;
   const sourceRevision = root.querySelector<HTMLElement>("#source-revision")!;
   const forkHeader = root.querySelector<HTMLElement>("#fork-header")!;
@@ -162,6 +163,19 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
   }
 
+  function showFileCount(field: HTMLElement, count: number) {
+    field.textContent = String(count);
+    const marks = field.parentElement!.querySelector<HTMLElement>(".file-marks")!;
+    marks.replaceChildren();
+    // The exact number is always visible. Draw one stroke per file while the tally fits.
+    if (count > 40) return;
+    for (let first = 0; first < count; first += 5) {
+      const group = document.createElement("i");
+      group.style.setProperty("--strokes", String(Math.min(5, count - first)));
+      marks.append(group);
+    }
+  }
+
   function renderReceipt(receipt: ForkReceipt) {
     currentReceipt = receipt;
     const base = findForkBase(receipt.base_repo);
@@ -176,14 +190,16 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     sourceName.textContent = receipt.base_name;
     sourceRevision.textContent = seed.slice(0, 7);
     sourceRevision.title = seed;
-    playbookCount.textContent = String(receipt.playbook_count);
+    forkRevision.textContent = receipt.fork_commit_sha.slice(0, 7);
+    forkRevision.title = receipt.fork_commit_sha;
+    showFileCount(playbookCount, receipt.playbook_count);
     const packFiles = countPackFiles(receipt);
     playbookNote.textContent = packFiles > 0 && packFiles <= receipt.playbook_count
       ? `${receipt.playbook_count - packFiles} from template + ${packFiles} from packs`
       : base?.start === "blank" ? "Starter files" : "Instructions and workflows copied";
-    identityCount.textContent = String(receipt.identity_count);
+    showFileCount(identityCount, receipt.identity_count);
     identityNote.textContent = `Written for this ${base?.kind ?? "company"}`;
-    privateCount.textContent = String(receipt.skipped_private_count);
+    showFileCount(privateCount, receipt.skipped_private_count);
     const errors = receipt.check_errors;
     const checkErrors = `${errors} ${errors === 1 ? "error" : "errors"}`;
     checkStatus.textContent = `Structure check · ${checkErrors}`;

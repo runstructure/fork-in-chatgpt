@@ -39,10 +39,8 @@
   gap: 11px clamp(16px, 3.5cqi, 36px);
   align-items: center;
   padding: clamp(16px, 2.8cqi, 30px);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border-block: 1px solid var(--line);
   background: var(--glass-field);
-  box-shadow: var(--glass-edge);
 }
 .lead .flow, .lead .company-counts, .lead .action { grid-column: 1; }
 .lead .flow { gap: 6px; }
@@ -50,11 +48,11 @@
 .lead .company-description { font-size: 15px; color: var(--ink); }
 .lead .action { margin: 0; }
 .template-art { display: none; }
-.lead .template-art { grid-area: 1 / 2 / span 3 / 3; display: grid; place-items: center; align-self: stretch; color: var(--accent); }
+.lead .template-art { grid-area: 1 / 2 / span 3 / 3; display: grid; place-items: center; align-self: stretch; border-inline-start: 1px solid var(--line); padding-inline-start: 12px; }
 .template-art svg { width: 100%; max-width: 218px; height: auto; }
 .recent-repository { justify-content: space-between; border-bottom: 1px solid var(--line); padding-block: 10px; }
 @container (max-width: 525px) {
-  .lead .template-art { grid-row: 1; grid-column: 2; min-height: 75px; align-self: start; }
+  .lead .template-art { grid-row: 1; grid-column: 2; min-height: 75px; align-self: start; border: 0; padding: 0; }
   .explore-card.lead { grid-template-columns: minmax(0,1fr) 64px; }
   .lead .flow { grid-area: 1 / 1; }
   .lead .company-counts, .lead .action { grid-column: 1 / -1; }
