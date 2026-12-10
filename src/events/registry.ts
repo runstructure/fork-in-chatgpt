@@ -124,9 +124,10 @@ export class EventRegistry {
           throw new Error("Invalid webhook signing secret length.");
         }
 
+        const input = params.arguments ?? {};
+        const args = def.parseArguments ? def.parseArguments(input) : input;
         await validateCallbackUrl(params.delivery.url, this.allowPrivateCallbacks);
 
-        const args = params.arguments ?? {};
         const id = deriveSubscriptionId(def.name, args, params.delivery.url);
 
         const cacheKey = `${params.delivery.url}:${crypto
@@ -176,10 +177,14 @@ export class EventRegistry {
       "events/unsubscribe",
       { params: EventsUnsubscribeParamsSchema },
       async (params) => {
-        const id =
-          "subscriptionId" in params
-            ? params.subscriptionId
-            : deriveSubscriptionId(params.name, params.arguments ?? {}, params.delivery.url);
+        let id: string;
+        if ("subscriptionId" in params) {
+          id = params.subscriptionId;
+        } else {
+          const input = params.arguments ?? {};
+          const parse = this.definitions.get(params.name)?.parseArguments;
+          id = deriveSubscriptionId(params.name, parse ? parse(input) : input, params.delivery.url);
+        }
         const removed = await this.store.remove(id);
         console.log(`[mcp-events] events/unsubscribe id=${id} removed=${removed}`);
         return {};

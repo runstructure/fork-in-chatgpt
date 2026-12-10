@@ -5,15 +5,18 @@ import type { EventSubscription } from "./types.ts";
 export class SubscriptionStore {
   private readonly filePath: string;
   private subscriptions = new Map<string, EventSubscription>();
-  private loaded = false;
+  private loading?: Promise<void>;
+  private writes: Promise<unknown> = Promise.resolve();
 
   constructor(dataDir: string) {
     this.filePath = path.join(dataDir, "event-subscriptions.json");
   }
 
-  async load(): Promise<void> {
-    if (this.loaded) return;
-    this.loaded = true;
+  load(): Promise<void> {
+    return this.loading ??= this.loadFile();
+  }
+
+  private async loadFile(): Promise<void> {
     try {
       const raw = await fs.readFile(this.filePath, "utf8");
       const parsed = JSON.parse(raw) as EventSubscription[];
@@ -29,27 +32,43 @@ export class SubscriptionStore {
     }
   }
 
-  private async persist(): Promise<void> {
+  private async persist(subscriptions: Map<string, EventSubscription>): Promise<void> {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    const active = this.listAll();
     const tmp = `${this.filePath}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(active, null, 2) + "\n", { mode: 0o600 });
+    await fs.writeFile(tmp, JSON.stringify([...subscriptions.values()], null, 2) + "\n", { mode: 0o600 });
     await fs.rename(tmp, this.filePath);
   }
 
-  async add(sub: EventSubscription): Promise<void> {
-    await this.load();
-    this.subscriptions.set(sub.id, sub);
-    await this.persist();
+  private update(change: (next: Map<string, EventSubscription>) => boolean): Promise<boolean> {
+    const write = this.writes.then(async () => {
+      await this.load();
+      const next = new Map(this.listAll().map((sub) => [sub.id, sub]));
+      if (!change(next)) return false;
+      await this.persist(next);
+      this.subscriptions = next;
+      return true;
+    });
+    this.writes = write.catch(() => {});
+    return write;
   }
 
-  async remove(id: string): Promise<boolean> {
-    await this.load();
-    const removed = this.subscriptions.delete(id);
-    if (removed) {
-      await this.persist();
-    }
-    return removed;
+  async add(sub: EventSubscription): Promise<void> {
+    await this.update((next) => {
+      const forkRepo = sub.arguments.fork_repo;
+      if (sub.eventName === "base.updated" && typeof forkRepo === "string") {
+        for (const [id, existing] of next) {
+          if (existing.eventName === sub.eventName && existing.arguments.fork_repo === forkRepo) {
+            next.delete(id);
+          }
+        }
+      }
+      next.set(sub.id, sub);
+      return true;
+    });
+  }
+
+  remove(id: string): Promise<boolean> {
+    return this.update((next) => next.delete(id));
   }
 
   listAll(): EventSubscription[] {
@@ -67,11 +86,6 @@ export class SubscriptionStore {
   async listByEvent(eventName: string): Promise<EventSubscription[]> {
     await this.load();
     return this.listAll().filter((s) => s.eventName === eventName);
-  }
-
-  async count(): Promise<number> {
-    await this.load();
-    return this.listAll().length;
   }
 }
 

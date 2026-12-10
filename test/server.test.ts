@@ -69,7 +69,8 @@ test("GET /health reports status, structure CLI, and registered events", async (
     const body = (await res.json()) as Record<string, unknown>;
     assert.equal(body.ok, true);
     assert.equal(body.service, "structure-hosted-mcp");
-    assert.deepEqual(body.events, ["company.push"]);
+    assert.deepEqual(body.events, ["company.push", "base.updated"]);
+    assert.deepEqual(body.subscriptions, []);
   } finally {
     await cleanup();
   }
@@ -100,12 +101,22 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
       params: {},
     });
     assert.equal(tools.status, 200);
-    const toolNames = (
-      (tools.json as { result?: { tools?: Array<{ name: string }> } }).result?.tools ?? []
-    )
-      .map((t) => t.name)
-      .sort();
-    assert.deepEqual(toolNames, ["check", "propose", "status"]);
+    const toolList = (tools.json as {
+      result: { tools: Array<{
+        name: string;
+        inputSchema: { properties: Record<string, unknown> };
+        outputSchema?: object;
+        _meta?: { ui?: { resourceUri?: string } };
+      }> };
+    }).result.tools;
+    assert.deepEqual(toolList.map((tool) => tool.name).sort(), [
+      "check", "fork", "list_forkable", "propose", "status",
+    ]);
+    const forkTool = toolList.find((tool) => tool.name === "fork");
+    assert.ok(forkTool?.outputSchema);
+    assert.deepEqual(Object.keys(forkTool.inputSchema.properties), ["base_repo"]);
+    assert.equal(forkTool._meta?.ui?.resourceUri, "ui://structure/fork-panel");
+    assert.ok(toolList.find((tool) => tool.name === "list_forkable")?.outputSchema);
 
     const events = await mcpPost(baseUrl, {
       jsonrpc: "2.0",
@@ -119,9 +130,10 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
         ?.events ?? [];
     assert.deepEqual(
       eventList.map((e) => e.name),
-      ["company.push"],
+      ["company.push", "base.updated"],
     );
     assert.deepEqual(eventList[0].delivery, ["webhook"]);
+    assert.deepEqual(eventList[1].delivery, ["webhook"]);
 
     const iconRes = await fetch(`${baseUrl}/icon.svg`);
     assert.equal(iconRes.status, 200);
@@ -298,6 +310,34 @@ test("MCP Events subscribe (with verification challenge) -> GitHub push -> signe
     assert.equal(basePushResponse.status, 202);
     assert.equal(received.length, 1);
 
+    // A re-subscribe for the same fork can replace a callback without a duplicate wake.
+    for (const [id, forkRepo, url] of [
+      [201, "RunStructure/Maple-Vet", callbackUrl],
+      [202, "runstructure/maple-vet", `${callbackUrl}/replacement`],
+      [203, "runstructure/oak-ridge-physio", callbackUrl],
+    ] as const) {
+      const response = await mcpPost(baseUrl, {
+        jsonrpc: "2.0",
+        id,
+        method: "events/subscribe",
+        params: {
+          name: "base.updated",
+          arguments: { base_repo: "runstructure/bright-smile-dental", fork_repo: forkRepo },
+          delivery: { mode: "webhook", url, secret: signingSecret },
+        },
+      });
+      assert.ok((response.json as { result?: { id?: string } }).result?.id, response.text);
+    }
+    const health = await (await fetch(`${baseUrl}/health`)).json() as {
+      subscriptions: Array<{ event: string; fork_repo: string | null; expiresAt: string | null }>;
+    };
+    const forkSubscriptions = health.subscriptions.filter((sub) => sub.event === "base.updated");
+    assert.deepEqual(forkSubscriptions.map((sub) => sub.fork_repo).sort(), [
+      "runstructure/maple-vet",
+      "runstructure/oak-ridge-physio",
+    ]);
+    assert.ok(forkSubscriptions.every((sub) => Object.keys(sub).length === 3 && sub.expiresAt));
+
     // 5. Unsubscribe using OpenAI's { name, arguments, delivery } shape
     const unsub = await mcpPost(baseUrl, {
       jsonrpc: "2.0",
@@ -313,6 +353,96 @@ test("MCP Events subscribe (with verification challenge) -> GitHub push -> signe
     assert.deepEqual((unsub.json as { result?: unknown }).result, {});
   } finally {
     await new Promise<void>((resolve) => callbackServer.close(() => resolve()));
+    await cleanup();
+  }
+});
+
+test("fork completes native MRTR and handles cancellation without side effects", async () => {
+  const { app, baseUrl, cleanup } = await startTestServer();
+  const version = "2026-07-28";
+  const baseRepo = "runstructure/bright-smile-dental";
+  const nativeForm = {
+    "io.modelcontextprotocol/protocolVersion": version,
+    "io.modelcontextprotocol/clientCapabilities": {
+      elicitation: { form: {} },
+      extensions: { "openai/elicitation": { form: {} } },
+    },
+  };
+  const callFork = (id: number, params: Record<string, unknown> = {}) => mcpPost(baseUrl, {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "fork", arguments: { base_repo: baseRepo }, _meta: nativeForm, ...params },
+  }, { "MCP-Protocol-Version": version, "Mcp-Method": "tools/call", "Mcp-Name": "fork" });
+
+  try {
+    const initial = await callFork(1);
+    const first = (initial.json as {
+      result: {
+        resultType: string;
+        inputRequests: Record<string, {
+          method: string;
+          params: { _meta: Record<string, { requestedSchema: {
+            properties: Record<string, { default: string }>;
+            required: string[];
+          } }> };
+        }>;
+      };
+    }).result;
+    assert.equal(first?.resultType, "input_required", initial.text);
+    assert.deepEqual(Object.keys(first.inputRequests), ["fork_answers"]);
+    const request = first.inputRequests.fork_answers;
+    assert.equal(request.method, "elicitation/create");
+    const { properties, required } = request.params._meta["openai/elicitation"].requestedSchema;
+    assert.deepEqual(required, ["client_name", "owner_and_voice", "about"]);
+    assert.equal(properties.client_name.default, "Maple Vet Clinic");
+    assert.equal(properties.owner_and_voice.default, "Dr. Priya Raman · Warm, brief, no jargon");
+    assert.equal(properties.about.default, "A two-vet clinic for dogs and cats in Portland.");
+
+    const accepted = await callFork(2, {
+      inputResponses: { fork_answers: {
+        action: "accept",
+        content: {
+          client_name: "Test Vet",
+          owner_and_voice: properties.owner_and_voice.default,
+          about: properties.about.default,
+        },
+      } },
+    });
+    const preview = (accepted.json as {
+      result: { content: Array<{ text: string }>; structuredContent: {
+        status: string; client_name: string; message: string;
+      } };
+    }).result;
+    assert.equal(preview?.structuredContent?.status, "preview", accepted.text);
+    assert.equal(preview.structuredContent.client_name, "Test Vet");
+    assert.equal(preview.content[0].text, preview.structuredContent.message);
+
+    for (const [id, action] of [[3, "cancel"], [4, "decline"]] as const) {
+      const cancelled = await callFork(id, { inputResponses: { fork_answers: { action } } });
+      assert.deepEqual((cancelled.json as {
+        result: { structuredContent: object };
+      }).result?.structuredContent, { status: "cancelled", message: "Fork cancelled." });
+    }
+    assert.deepEqual(await app.events.store.listByEvent("base.updated"), []);
+
+    const unsupported = await callFork(5, {
+      _meta: { "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": {} },
+    });
+    assert.equal((unsupported.json as {
+      result: { structuredContent: { client_name: string } };
+    }).result?.structuredContent?.client_name, "Maple Vet Clinic", unsupported.text);
+
+    const legacyCheck = await mcpPost(baseUrl, {
+      jsonrpc: "2.0",
+      id: 6,
+      method: "tools/call",
+      params: { name: "check", arguments: { repo: baseRepo } },
+    });
+    assert.equal((legacyCheck.json as { result?: { isError: boolean } }).result?.isError, true);
+    assert.match(legacyCheck.text, /disabled for fork bases/);
+  } finally {
     await cleanup();
   }
 });

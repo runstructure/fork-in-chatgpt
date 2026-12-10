@@ -4,6 +4,7 @@ export interface EventDefinition {
   deliveryModes?: Array<"webhook">;
   inputSchema: Record<string, unknown>;
   payloadSchema: Record<string, unknown>;
+  parseArguments?: (args: Record<string, unknown>) => Record<string, unknown>;
   /** Optional predicate to decide if a subscription matches an emitted event's data. */
   matches?: (subscriptionArgs: Record<string, unknown>, data: Record<string, unknown>) => boolean;
 }

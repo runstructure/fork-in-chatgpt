@@ -4,6 +4,7 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadConfig, type ServerConfig } from "./config.ts";
 import { EventRegistry } from "./events/registry.ts";
+import { forkPlugin, registerForkEvents } from "./extensions/fork_plugin.ts";
 import { isForkBaseRepo } from "./fork/bases.ts";
 import { verifyGitHubWebhookSignature } from "./github.ts";
 import {
@@ -34,7 +35,7 @@ function setCorsHeaders(res: ServerResponse): void {
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id, Mcp-Method",
+    "Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id, Mcp-Method, Mcp-Name",
   );
   res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id, MCP-Protocol-Version");
 }
@@ -94,6 +95,7 @@ export function createHostedMcpApp(
     allowPrivateCallbacks: config.allowPrivateCallbacks,
   });
   registerCoreEvents(events);
+  registerForkEvents(events);
 
   const githubListeners: GitHubWebhookListener[] = [];
 
@@ -141,7 +143,7 @@ export function createHostedMcpApp(
       createStructureMcpServer({
         config,
         events,
-        extensions: options.extensions,
+        extensions: [forkPlugin, ...(options.extensions ?? [])],
       }),
     {
       onerror: (err) => {
@@ -174,6 +176,12 @@ export function createHostedMcpApp(
       if (cachedStructureVersion === undefined) {
         cachedStructureVersion = await getStructureVersion(config.structureBin);
       }
+      await events.store.load();
+      const subscriptions = events.store.listAll().map((sub) => ({
+        event: sub.eventName,
+        fork_repo: sub.eventName === "base.updated" ? sub.arguments.fork_repo : null,
+        expiresAt: sub.expiresAt,
+      }));
       sendJson(res, 200, {
         ok: true,
         service: "structure-hosted-mcp",
@@ -185,7 +193,8 @@ export function createHostedMcpApp(
         webhookSecretConfigured: Boolean(config.githubWebhookSecret),
         authRequired: Boolean(config.mcpAuthToken),
         events: events.listDefinitions().map((d) => d.name),
-        activeSubscriptions: await events.store.count(),
+        activeSubscriptions: subscriptions.length,
+        subscriptions,
       });
       return;
     }
