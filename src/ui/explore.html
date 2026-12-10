@@ -8,15 +8,24 @@
   </head>
   <body>
     <div class="app-frame">
-      <main class="surface">
+      <main id="company-explore" class="surface">
         <header class="flow">
           <h1>Company Explore</h1>
           <p class="muted">Fork a company’s playbook. Private client records stay behind.</p>
         </header>
-        <p id="catalog-status" class="muted" role="status">Loading companies…</p>
+        <p id="gallery-status" class="muted" role="status">Loading companies…</p>
         <div id="gallery" class="explore-gallery"></div>
-        <p id="fork-status" role="status"></p>
       </main>
+      <section id="fork-panel" class="surface" aria-labelledby="fork-title" hidden>
+        <div class="flow">
+          <fieldset id="fork-navigation" class="row" aria-label="Fork navigation">
+            <button id="back-to-explore" class="action" type="button">Back to companies</button>
+            <button id="fork-in-chat" class="action" type="button" hidden>Open in new chat</button>
+          </fieldset>
+          <p id="fork-status" role="status"></p>
+        </div>
+        <!-- fork-panel-content -->
+      </section>
     </div>
     <template id="company-card">
       <article class="explore-card">

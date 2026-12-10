@@ -1,0 +1,349 @@
+import type { App } from "@modelcontextprotocol/ext-apps";
+import { z } from "zod";
+import "./fork_panel.css";
+import {
+  forkAnswerDefaults,
+  forkAnswersSchema,
+  forkOutputSchema,
+  installPackOutputSchema,
+  listForkableOutputSchema,
+  type ForkOutput,
+  type ForkReceipt,
+  type InstallPackInput,
+} from "../fork/types.ts";
+import { handleCardLinks } from "./card_links.ts";
+
+const forkTitles = {
+  preview: "Fork preview",
+  cancelled: "Fork cancelled",
+  unavailable: "Fork unavailable",
+  forked: "Company forked",
+};
+
+const confirmationSchema = z.strictObject({
+  url: z.url({ protocol: /^https$/ }),
+  token: z.string().regex(/^[\w-]{43}$/),
+});
+type Confirmation = z.infer<typeof confirmationSchema>;
+
+export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true } = {}) {
+  const forkTitle = root.querySelector<HTMLHeadingElement>("#fork-title")!;
+  const forkMessage = root.querySelector<HTMLParagraphElement>("#fork-message")!;
+  const receiptPanel = root.querySelector<HTMLDivElement>("#fork-receipt")!;
+  const checkStatus = root.querySelector<HTMLSpanElement>("#check-status")!;
+  const namesStatus = root.querySelector<HTMLSpanElement>("#names-status")!;
+  const playbookCount = root.querySelector<HTMLElement>("#playbook-count")!;
+  const playbookNote = root.querySelector<HTMLElement>("#playbook-note")!;
+  const identityCount = root.querySelector<HTMLElement>("#identity-count")!;
+  const privateCount = root.querySelector<HTMLElement>("#private-count")!;
+  const packPanel = root.querySelector<HTMLElement>("#pack-panel")!;
+  const packDescription = root.querySelector<HTMLParagraphElement>("#pack-description")!;
+  const installPackButton = root.querySelector<HTMLButtonElement>("#install-pack")!;
+  const packSummary = root.querySelector<HTMLParagraphElement>("#pack-summary")!;
+  const packStatus = root.querySelector<HTMLParagraphElement>("#pack-status")!;
+  const repoLink = root.querySelector<HTMLAnchorElement>("#fork-repo")!;
+  const commitLink = root.querySelector<HTMLAnchorElement>("#fork-commit")!;
+  const linkStatus = root.querySelector<HTMLParagraphElement>("#link-status")!;
+  const previewDetails = root.querySelector<HTMLDetailsElement>("#preview-details")!;
+  const formLabel = root.querySelector<HTMLElement>("#form-label")!;
+  const previewForm = root.querySelector<HTMLFormElement>("#preview-form")!;
+  const formFields = root.querySelector<HTMLFieldSetElement>("#form-fields")!;
+  const submitFork = root.querySelector<HTMLButtonElement>("#submit-fork")!;
+  const previewError = root.querySelector<HTMLParagraphElement>("#preview-error")!;
+  const previewSummary = root.querySelector<HTMLDivElement>("#preview-summary")!;
+  const previewOwner = root.querySelector<HTMLParagraphElement>("#preview-owner")!;
+  const previewAbout = root.querySelector<HTMLParagraphElement>("#preview-about")!;
+  const catalogPanel = root.querySelector<HTMLElement>("#catalog")!;
+  const listButton = root.querySelector<HTMLButtonElement>("#list-forkable")!;
+  const catalogStatus = root.querySelector<HTMLParagraphElement>("#catalog-status")!;
+  const catalogEntries = root.querySelector<HTMLUListElement>("#catalog-entries")!;
+
+  const navigation = root.querySelector<HTMLFieldSetElement>("#fork-navigation");
+
+  const gtmPackId = "gtm-outbound";
+  const gtmFileCount = 4;
+
+  let connected = false;
+  let confirmation: Confirmation | undefined;
+  let submitting = false;
+  let currentReceipt: ForkReceipt | undefined;
+  let installingPack = false;
+
+  function readConfirmation(value: unknown): Confirmation | undefined {
+    const result = confirmationSchema.safeParse(value);
+    if (!result.success) return;
+
+    const url = new URL(result.data.url);
+
+    // The server supplies the deployment origin and the iframe CSP allows it.
+    const endpoint = new URL("/fork/confirm", url.origin);
+    if (url.href !== endpoint.href) return;
+    return { url: endpoint.href, token: result.data.token };
+  }
+
+  function syncPackButton() {
+    installPackButton.disabled = !connected || installingPack;
+    installPackButton.textContent = installingPack ? "Installing GTM Pack…" : "+ Install GTM Pack";
+  }
+
+  function renderReceipt(receipt: ForkReceipt) {
+    currentReceipt = receipt;
+    const packInstalled = receipt.pack_ids.includes(gtmPackId);
+    forkTitle.textContent = `${receipt.client_name} forked`;
+    playbookCount.textContent = String(receipt.playbook_count);
+    playbookNote.textContent = packInstalled ? "Playbook files" : "Playbook files copied";
+    identityCount.textContent = String(receipt.identity_count);
+    privateCount.textContent = String(receipt.skipped_private_count);
+    const errors = receipt.check_errors;
+    const checkErrors = `${errors} ${errors === 1 ? "error" : "errors"}`;
+    checkStatus.textContent = `Structure check · ${checkErrors}`;
+    checkStatus.className = errors === 0 ? "badge verified" : "badge attention";
+    const flagged = receipt.still_mentions_original.length;
+    namesStatus.textContent = flagged === 0
+      ? "0 mentions of the original client found"
+      : `${flagged} ${flagged === 1 ? "file mentions" : "files mention"} the original client`;
+    namesStatus.className = flagged === 0 ? "badge verified" : "badge attention";
+    repoLink.href = receipt.fork_url;
+    repoLink.textContent = receipt.fork_repo;
+    commitLink.href = new URL(`/${receipt.fork_repo}/commit/${receipt.fork_commit_sha}`, "https://github.com").href;
+    commitLink.textContent = `Commit ${receipt.fork_commit_sha.slice(0, 7)}`;
+
+    packPanel.hidden = !packInstalled && errors !== 0;
+    packDescription.hidden = packInstalled;
+    installPackButton.hidden = packInstalled;
+    packSummary.hidden = !packInstalled;
+    if (packInstalled) {
+      const total = receipt.playbook_count;
+      const breakdown = total >= gtmFileCount ? `${total - gtmFileCount} base + ${gtmFileCount} GTM = ` : "";
+      packSummary.textContent = `${breakdown}${total} playbook · ${checkErrors}`;
+      packSummary.className = errors === 0 ? "badge verified" : "badge attention";
+    }
+    packStatus.textContent = "";
+    syncPackButton();
+  }
+
+  function renderResult(result: ForkOutput, nextConfirmation?: Confirmation) {
+    const { status, message, receipt } = result;
+    const completed = status === "forked";
+    confirmation = completed ? undefined : nextConfirmation;
+    forkTitle.textContent = confirmation ? "Fork a company" : forkTitles[status];
+    forkMessage.textContent = confirmation
+      ? "Confirm the client details to create a new repository from the playbook."
+      : message;
+    previewDetails.open = Boolean(confirmation);
+    previewDetails.hidden = completed;
+    catalogPanel.hidden = completed || !showCatalog;
+    previewSummary.hidden = true;
+    receiptPanel.hidden = !completed || !receipt;
+    previewError.textContent = "";
+    formLabel.textContent = confirmation ? "Open client details" : "Open preview form";
+    submitFork.textContent = confirmation ? "Create fork" : "Preview fork";
+    if (completed && receipt) renderReceipt(receipt);
+  }
+
+  function renderPackResult(structuredContent: unknown, isError?: boolean): boolean {
+    if (isError) return false;
+    const result = installPackOutputSchema.safeParse(structuredContent);
+    if (!result.success) return false;
+    const { receipt, message } = result.data;
+    if (!receipt.pack_ids.includes(gtmPackId) || receipt.playbook_count < gtmFileCount) return false;
+    if (currentReceipt && receipt.fork_repo.toLowerCase() !== currentReceipt.fork_repo.toLowerCase()) return false;
+
+    renderResult({ status: "forked", message, receipt });
+    return true;
+  }
+
+  function receiveInput() {
+    if (!previewDetails.hidden || !receiptPanel.hidden) return;
+    forkTitle.textContent = "Fork receipt";
+    forkMessage.textContent = "Waiting for the fork result…";
+  }
+
+  function receiveResult({ structuredContent, isError, _meta }: Awaited<ReturnType<App["callServerTool"]>>) {
+    if (submitting || renderPackResult(structuredContent, isError) || !receiptPanel.hidden) return;
+
+    const parsed = forkOutputSchema.safeParse(structuredContent);
+    if (!parsed.success || (parsed.data.status === "forked" && (isError || !parsed.data.receipt))) {
+      renderResult({ status: "unavailable", message: "Couldn’t verify the fork result. Open Fork again to check." });
+      return;
+    }
+
+    const result = parsed.data;
+    const offered = _meta?.forkConfirmation;
+    const nextConfirmation = readConfirmation(offered);
+    renderResult(result, nextConfirmation);
+    if (result.status !== "forked" && offered !== undefined && !nextConfirmation) {
+      forkMessage.textContent = "The confirmation link is invalid. You can still preview your client details here.";
+    }
+  }
+
+  function receiveCancellation() {
+    if (submitting || !receiptPanel.hidden || confirmation) return;
+    renderResult({ status: "cancelled", message: "The ChatGPT form closed. You can preview your client details here." });
+  }
+
+  installPackButton.addEventListener("click", async () => {
+    const receipt = currentReceipt;
+    if (!connected || installingPack || !receipt || receipt.check_errors !== 0 || receipt.pack_ids.includes(gtmPackId)) return;
+
+    const args: InstallPackInput = { fork_repo: receipt.fork_repo, pack_id: gtmPackId };
+    installingPack = true;
+    if (navigation) navigation.disabled = true;
+    packStatus.className = "muted";
+    packStatus.textContent = "Installing the marketing files…";
+    syncPackButton();
+
+    try {
+      const result = await app.callServerTool({ name: "install_pack", arguments: args });
+      if (!renderPackResult(result.structuredContent, result.isError)) throw new Error("Invalid install_pack result");
+    } catch {
+      if (!currentReceipt?.pack_ids.includes(gtmPackId)) {
+        packStatus.className = "error";
+        packStatus.textContent = "Couldn’t verify the GTM Pack install. Try again.";
+      }
+    } finally {
+      installingPack = false;
+      if (navigation) navigation.disabled = false;
+      syncPackButton();
+    }
+  });
+
+  for (const [name, value] of Object.entries(forkAnswerDefaults)) {
+    const field = previewForm.elements.namedItem(name);
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+      field.defaultValue = value;
+    }
+  }
+
+  previewForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submitting || previewDetails.hidden) return;
+    const answers = forkAnswersSchema.safeParse(Object.fromEntries(new FormData(previewForm)));
+    if (!answers.success) {
+      previewError.textContent = "Complete all three fields.";
+      return;
+    }
+
+    if (!confirmation) {
+      const { client_name, owner_and_voice, about } = answers.data;
+      renderResult({ status: "preview", client_name, message: `Preview for ${client_name}. No repository was created.` });
+      previewOwner.textContent = owner_and_voice;
+      previewAbout.textContent = about;
+      previewSummary.hidden = false;
+      forkTitle.focus();
+      return;
+    }
+
+    const { url, token } = confirmation;
+    submitting = true;
+    formFields.disabled = true;
+    if (navigation) navigation.disabled = true;
+    submitFork.textContent = "Creating…";
+    previewError.textContent = "";
+    forkTitle.textContent = "Creating fork…";
+    forkMessage.textContent = `Creating the repository for ${answers.data.client_name}.`;
+    previewSummary.hidden = true;
+    catalogPanel.hidden = true;
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        body: JSON.stringify({ token, answers: answers.data }),
+      });
+
+      if ([401, 403, 409, 410].includes(response.status)) {
+        renderResult({ status: "unavailable", message: "This confirmation is no longer valid. Open Fork again for a fresh form." });
+        return;
+      }
+
+      if (response.url !== url) throw new Error("Unexpected confirmation response");
+      const parsed = forkOutputSchema.safeParse(await response.json());
+      if (!parsed.success || (parsed.data.status === "forked" && (!response.ok || !parsed.data.receipt))) {
+        throw new Error("Invalid confirmation receipt");
+      }
+
+      const result = parsed.data;
+      renderResult(result);
+      if (result.status !== "forked") {
+        previewDetails.open = true;
+        previewError.textContent = "Open Fork again to get a fresh confirmation before creating a repository.";
+      }
+      forkTitle.focus();
+    } catch {
+      forkTitle.textContent = "Fork result could not be verified";
+      forkMessage.textContent = `Retry with the same details to check the result for ${answers.data.client_name}.`;
+      submitFork.textContent = "Check fork result";
+    } finally {
+      submitting = false;
+      formFields.disabled = false;
+      if (navigation) navigation.disabled = false;
+    }
+  });
+
+  listButton.addEventListener("click", async () => {
+    listButton.disabled = true;
+    catalogStatus.textContent = "Loading forkable companies…";
+    catalogEntries.replaceChildren();
+    catalogEntries.hidden = true;
+
+    try {
+      const result = await app.callServerTool({ name: "list_forkable", arguments: {} });
+      const catalog = listForkableOutputSchema.safeParse(result.structuredContent);
+      if (result.isError || !catalog.success) throw new Error("Invalid list_forkable result");
+
+      const forkableEntries = catalog.data.entries.filter((entry) => entry.availability === "forkable");
+      for (const entry of forkableEntries) {
+        const item = document.createElement("li");
+        const name = document.createElement("strong");
+        const counts = document.createElement("p");
+        name.textContent = entry.name;
+        const bands = [`${entry.playbook_count} playbook`, `${entry.identity_count} identity`];
+        if (entry.private_count !== undefined) bands.push(`${entry.private_count} private`);
+        counts.textContent = bands.join(" · ");
+        item.append(name, counts);
+        catalogEntries.append(item);
+      }
+
+      const count = forkableEntries.length;
+      catalogEntries.hidden = count === 0;
+      catalogStatus.textContent = count === 1 ? "1 forkable company" : `${count} forkable companies`;
+    } catch {
+      catalogStatus.textContent = "Couldn’t load forkable companies.";
+    } finally {
+      listButton.disabled = false;
+    }
+  });
+
+  handleCardLinks(app, linkStatus);
+
+  function prepare() {
+    previewForm.reset();
+    currentReceipt = undefined;
+    renderResult({ status: "preview", message: "Opening the client details…" });
+    forkTitle.textContent = "Fork a company";
+    previewDetails.hidden = true;
+    forkTitle.focus();
+  }
+
+  function showOpenError() {
+    renderResult({ status: "unavailable", message: "Couldn’t open the form. Go back and try Fork again." });
+  }
+
+  function connectionReady() {
+    connected = true;
+    syncPackButton();
+    listButton.disabled = !showCatalog;
+  }
+
+  function connectionFailed() {
+    catalogStatus.textContent = "Couldn’t connect to ChatGPT.";
+    packStatus.className = "error";
+    packStatus.textContent = "Couldn’t connect to ChatGPT to install the GTM Pack.";
+  }
+
+  return { receiveInput, receiveResult, receiveCancellation, prepare, showOpenError, connectionReady, connectionFailed };
+}

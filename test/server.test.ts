@@ -8,7 +8,7 @@ import test from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { signStandardWebhook } from "../src/events/webhook.ts";
 import { DEMO_BASE_REPO } from "../src/fork/bases.ts";
-import { forkAnswerDefaults } from "../src/fork/types.ts";
+import { FORK_FORM_PRESENTATION, forkAnswerDefaults } from "../src/fork/types.ts";
 import type { ForkOperations } from "../src/fork_runtime.ts";
 import { createHostedMcpApp } from "../src/server.ts";
 
@@ -560,29 +560,47 @@ test("the app confirmation is private to the UI and creates one fork on explicit
   });
   const { baseUrl, cleanup } = await startTestServer({ GITHUB_TOKEN: "test" }, { forkOperations });
   const version = "2026-07-28";
-  try {
-    const cancellation = await mcpPost(baseUrl, {
+  const callFork = (id: number, parameters: Record<string, unknown> = {}, metadata: Record<string, unknown> = {}) =>
+    mcpPost(baseUrl, {
       jsonrpc: "2.0",
-      id: 1,
+      id,
       method: "tools/call",
       params: {
         name: "fork",
         arguments: { base_repo: DEMO_BASE_REPO },
-        inputResponses: { fork_answers: { action: "cancel" } },
+        ...parameters,
         _meta: {
           "io.modelcontextprotocol/protocolVersion": version,
-          "io.modelcontextprotocol/clientCapabilities": { elicitation: { form: {} } },
+          "io.modelcontextprotocol/clientCapabilities": {
+            elicitation: { form: {} },
+            extensions: { "openai/elicitation": { form: {} } },
+          },
+          ...metadata,
         },
       },
     }, { "MCP-Protocol-Version": version, "Mcp-Method": "tools/call", "Mcp-Name": "fork" });
-    const { result } = cancellation.json as {
-      result: {
-        structuredContent: Record<string, unknown>;
-        _meta: { forkConfirmation: { token: string; url: string } };
-        content: unknown[];
-      };
+  type PreviewResult = {
+    result: {
+      structuredContent: Record<string, unknown>;
+      _meta: { forkConfirmation: { token: string; url: string } };
+      content: Array<{ text: string }>;
     };
-    assert.equal(result.structuredContent.status, "cancelled");
+  };
+  try {
+    const cancellation = await callFork(1, { inputResponses: { fork_answers: { action: "cancel" } } });
+    const fallback = (cancellation.json as PreviewResult).result;
+    assert.equal(fallback.structuredContent.status, "preview");
+    assert.match(fallback.content[0].text, /prefilled client details are ready/);
+    assert.ok(fallback._meta.forkConfirmation.token);
+
+    const declined = await callFork(2, { inputResponses: { fork_answers: { action: "decline" } } });
+    const declineResult = (declined.json as PreviewResult).result;
+    assert.equal(declineResult.structuredContent.status, "cancelled");
+    assert.equal(declineResult._meta?.forkConfirmation, undefined);
+
+    const inCard = await callFork(3, {}, { [FORK_FORM_PRESENTATION]: "in-card" });
+    const { result } = inCard.json as PreviewResult;
+    assert.equal(result.structuredContent.status, "preview");
     const { token, url } = result._meta.forkConfirmation;
     assert.equal(new URL(url).pathname, "/fork/confirm");
     assert.doesNotMatch(JSON.stringify([result.structuredContent, result.content]), new RegExp(token));

@@ -8,6 +8,9 @@ connection is Streamable HTTP at `https://mcp.runstructure.com/mcp` with
 authentication set to **None**. Open **Company Explore** from the sidebar, or
 choose **Try now** on the plugin page and send “Show me the company playbooks I
 can fork.” Both open the gallery with the **Fork** action on Bright Smile Dental.
+Select **Fork** to review the prefilled client details in the gallery. Select
+**Create fork** to create the company and show its receipt. **Open in new chat**
+is available in clients that support the handoff.
 
 ## One-tap mixed commit
 

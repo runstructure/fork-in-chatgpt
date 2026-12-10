@@ -40,6 +40,9 @@
 .company-counts .private { background: #e2e8f0; color: #1e293b; }
 .explore-card .action { margin-block-start: auto; }
 
+#fork-navigation { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+#fork-panel:has(#fork-receipt:not([hidden])) #fork-in-chat { display: none; }
+
 @media (max-width: 419px) {
   .explore-gallery { grid-template-columns: minmax(0, 1fr); }
 }

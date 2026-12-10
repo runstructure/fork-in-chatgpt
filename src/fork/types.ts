@@ -25,6 +25,7 @@ export const exploreOpenInputSchema = listForkableInputSchema;
 export const exploreOpenOutputSchema = listForkableOutputSchema;
 
 export const forkInputSchema = z.strictObject({ base_repo: z.string() });
+export const FORK_FORM_PRESENTATION = "structure/fork-form";
 export const forkAnswersSchema = z.strictObject({
   client_name: z.string().trim().min(1).max(100),
   owner_and_voice: z.string().trim().min(1).max(240),

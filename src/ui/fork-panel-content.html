@@ -1,0 +1,74 @@
+<header class="flow" aria-live="polite">
+  <h1 id="fork-title" tabindex="-1">Fork receipt</h1>
+  <p id="fork-message" class="muted">Waiting for the fork result…</p>
+</header>
+<div id="fork-receipt" class="stack" hidden>
+  <div class="row">
+    <span id="check-status" class="badge"></span>
+    <span id="names-status" class="badge"></span>
+  </div>
+  <dl class="receipt-bands" aria-label="Fork file counts">
+    <div class="receipt-band playbook">
+      <dt>Came with you</dt>
+      <dd id="playbook-count" class="figure"></dd>
+      <dd id="playbook-note" class="band-note">Playbook files copied</dd>
+    </div>
+    <div class="receipt-band identity">
+      <dt>Yours to write</dt>
+      <dd id="identity-count" class="figure"></dd>
+      <dd class="band-note">Identity files rewritten</dd>
+    </div>
+    <div class="receipt-band private">
+      <dt>Stayed behind</dt>
+      <dd id="private-count" class="figure"></dd>
+      <dd class="band-note">Private records excluded</dd>
+    </div>
+  </dl>
+  <section id="pack-panel" class="pack-panel" aria-labelledby="pack-title" hidden>
+    <div class="flow">
+      <h2 id="pack-title">GTM Pack</h2>
+      <p id="pack-description" class="muted">Adds 4 outbound marketing files and recompiles <code>AGENTS.md</code>.</p>
+    </div>
+    <button id="install-pack" type="button" class="action primary" disabled>+ Install GTM Pack</button>
+    <p id="pack-summary" class="badge" role="status" hidden></p>
+    <p id="pack-status" role="status"></p>
+  </section>
+  <div class="row">
+    <a id="fork-repo" target="_blank" rel="noopener noreferrer"></a>
+    <a id="fork-commit" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+  <p id="link-status" class="error" role="status"></p>
+</div>
+<div id="preview-summary" class="flow" hidden>
+  <p id="preview-owner"></p>
+  <p id="preview-about"></p>
+</div>
+<details id="preview-details" hidden>
+  <summary id="form-label">Open preview form</summary>
+  <form id="preview-form">
+    <fieldset id="form-fields" class="stack">
+      <legend class="sr-only">Client details</legend>
+      <label>
+        New client name
+        <input name="client_name" maxlength="100" required>
+      </label>
+      <label>
+        Owner and voice
+        <input name="owner_and_voice" maxlength="240" required>
+      </label>
+      <label>
+        What does the company do?
+        <textarea name="about" rows="3" maxlength="1200" required></textarea>
+      </label>
+      <button id="submit-fork" type="submit" class="action primary">Preview fork</button>
+    </fieldset>
+    <p id="preview-error" class="error" role="status"></p>
+  </form>
+</details>
+<section id="catalog" class="stack catalog" aria-label="Forkable companies">
+  <button id="list-forkable" class="action" type="button" disabled>
+    List forkable companies
+  </button>
+  <p id="catalog-status" role="status"></p>
+  <ul id="catalog-entries" hidden></ul>
+</section>

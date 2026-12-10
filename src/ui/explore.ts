@@ -6,10 +6,12 @@ import "./explore.css";
 import { DEMO_BASE_REPO } from "../fork/bases.ts";
 import {
   exploreOpenOutputSchema,
+  FORK_FORM_PRESENTATION,
   listForkableOutputSchema,
   type ExploreOpenOutput,
   type ForkableEntry,
 } from "../fork/types.ts";
+import { mountForkPanel } from "./fork_panel_view.ts";
 
 const previews: readonly ForkableEntry[] = [
   {
@@ -29,8 +31,13 @@ const previews: readonly ForkableEntry[] = [
 ];
 
 const gallery = document.querySelector<HTMLDivElement>("#gallery")!;
+const explore = document.querySelector<HTMLElement>("#company-explore")!;
 const cardTemplate = document.querySelector<HTMLTemplateElement>("#company-card")!;
-const catalogStatus = document.querySelector<HTMLParagraphElement>("#catalog-status")!;
+const catalogStatus = document.querySelector<HTMLParagraphElement>("#gallery-status")!;
+const forkPanel = document.querySelector<HTMLElement>("#fork-panel")!;
+const forkNavigation = document.querySelector<HTMLFieldSetElement>("#fork-navigation")!;
+const backToExplore = document.querySelector<HTMLButtonElement>("#back-to-explore")!;
+const forkInChat = document.querySelector<HTMLButtonElement>("#fork-in-chat")!;
 const forkStatus = document.querySelector<HTMLParagraphElement>("#fork-status")!;
 
 const app = new App(
@@ -38,33 +45,58 @@ const app = new App(
   { availableDisplayModes: ["inline", "fullscreen"] },
 );
 const openaiExtensions = new OpenAIExtensions(app);
+const panel = mountForkPanel(app, forkPanel, { showCatalog: false });
 
 let connected = false;
 let receivedCatalog = false;
 let fallbackTimer: number | undefined;
-let sendingFork = false;
 let forkButton: HTMLButtonElement | undefined;
+let selection: { name: string; repo: string } | undefined;
 
 function syncForkButton() {
   if (!forkButton) return;
-  forkButton.disabled = !connected || sendingFork;
-  forkButton.textContent = sendingFork ? "Opening chat…" : "Fork";
+  forkButton.disabled = !connected;
 }
 
 async function openFork(name: string, repo: string) {
-  if (!connected || sendingFork) return;
+  if (!connected || !forkPanel.hidden) return;
 
-  const message = openaiExtensions.message;
-  if (!message) {
-    forkStatus.className = "error";
-    forkStatus.textContent = `This host couldn’t open a new chat. Ask ChatGPT to fork ${repo} directly.`;
-    return;
+  selection = { name, repo };
+  forkStatus.textContent = "";
+  forkNavigation.disabled = true;
+  explore.hidden = true;
+  forkPanel.hidden = false;
+  panel.prepare();
+
+  try {
+    const result = await app.callServerTool({
+      name: "fork",
+      arguments: { base_repo: repo },
+      _meta: { [FORK_FORM_PRESENTATION]: "in-card" },
+    });
+    panel.receiveResult(result);
+  } catch {
+    panel.showOpenError();
+  } finally {
+    forkNavigation.disabled = false;
   }
+}
 
-  sendingFork = true;
+backToExplore.addEventListener("click", () => {
+  selection = undefined;
+  forkPanel.hidden = true;
+  explore.hidden = false;
+  forkButton?.focus();
+});
+
+forkInChat.addEventListener("click", async () => {
+  const message = openaiExtensions.message;
+  if (!selection || !message || forkNavigation.disabled) return;
+  const { name, repo } = selection;
+  forkNavigation.disabled = true;
+  forkInChat.textContent = "Sending…";
   forkStatus.className = "";
   forkStatus.textContent = "";
-  syncForkButton();
 
   try {
     const result = await message.send({
@@ -73,15 +105,15 @@ async function openFork(name: string, repo: string) {
       _meta: { "openai/message": { target: "new", send: true } },
     });
     if (result.isError) throw new Error("ChatGPT declined the new chat");
-    forkStatus.textContent = "Fork request sent to a new chat.";
+    forkStatus.textContent = `Open “Fork ${name}” from Recents to continue in chat.`;
   } catch {
     forkStatus.className = "error";
-    forkStatus.textContent = "Couldn’t send the fork request. Try Fork again.";
+    forkStatus.textContent = "Couldn’t send the request. You can continue here.";
   } finally {
-    sendingFork = false;
-    syncForkButton();
+    forkInChat.textContent = "Open in new chat";
+    forkNavigation.disabled = false;
   }
-}
+});
 
 function renderCard(entry: ForkableEntry, repo?: string) {
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -152,6 +184,8 @@ async function connect() {
   try {
     await app.connect();
     connected = true;
+    panel.connectionReady();
+    forkInChat.hidden = !openaiExtensions.message;
     syncForkButton();
     // Hosts deliver the tool result just after the initialization handshake.
     if (!receivedCatalog) fallbackTimer = window.setTimeout(loadCatalog, 200);

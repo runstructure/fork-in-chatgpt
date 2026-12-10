@@ -17,6 +17,7 @@ import {
   applyUpdateOutputSchema,
   exploreOpenInputSchema,
   exploreOpenOutputSchema,
+  FORK_FORM_PRESENTATION,
   forkAnswerDefaults,
   forkAnswersSchema,
   forkInputSchema,
@@ -131,6 +132,16 @@ function forkResult(result: ForkOutput, confirmation?: { url: string; token: str
   };
 }
 
+function forkPreview(confirmation?: { url: string; token: string }) {
+  return forkResult({
+    status: "preview",
+    client_name: forkAnswerDefaults.client_name,
+    message: confirmation
+      ? "The prefilled client details are ready in the fork card. Review them before selecting Create fork."
+      : "The prefilled client details are ready to preview in the fork card.",
+  }, confirmation);
+}
+
 const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> => async (
   { base_repo },
   context,
@@ -152,6 +163,9 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
       requestedSchema: formSchema,
     });
     if ("resultType" in form) {
+      if (context.mcpReq._meta?.[FORK_FORM_PRESENTATION] === "in-card") {
+        return forkPreview(runtime?.issueConfirmation());
+      }
       const request = form.inputRequests?.[FORM_KEY];
       if (request?.method === "elicitation/create" && request.params.mode === "form") {
         // These fields also fit the core MCP schema. Include them for hosts
@@ -162,11 +176,7 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     }
   } catch {
     if (response === undefined) {
-      return forkResult({
-        status: "preview",
-        client_name: forkAnswerDefaults.client_name,
-        message: "This client lacks native form support. Showing the fork preview with demo defaults.",
-      }, runtime?.issueConfirmation());
+      return forkPreview(runtime?.issueConfirmation());
     }
   }
 
@@ -187,8 +197,12 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     }, runtime?.issueConfirmation());
   }
 
+  if (submission.data.action === "cancel") {
+    const confirmation = runtime?.issueConfirmation();
+    if (confirmation) return forkPreview(confirmation);
+  }
   if (submission.data.action !== "accept") {
-    return forkResult({ status: "cancelled", message: "Fork cancelled." }, runtime?.issueConfirmation());
+    return forkResult({ status: "cancelled", message: "Fork cancelled." });
   }
   if (runtime) return forkResult(await runtime.fork(submission.data.content));
   const { client_name } = submission.data.content;
@@ -226,8 +240,9 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
   return {
     name: "structure-fork",
     register({ server, config }) {
-      registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, new URL(config.publicBaseUrl).origin);
-      registerPanel(server, "explore", "Company Explore", EXPLORE_URI);
+      const confirmationOrigin = new URL(config.publicBaseUrl).origin;
+      registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, confirmationOrigin);
+      registerPanel(server, "explore", "Company Explore", EXPLORE_URI, confirmationOrigin);
       if (runtime) registerPanel(server, "update-card", "Structure Update", UPDATE_CARD_URI);
 
       registerAppTool(server, "explore.open", {

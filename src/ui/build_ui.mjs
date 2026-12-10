@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 
+const forkPanelContent = await readFile("src/ui/fork-panel-content.html", "utf8");
+
 async function bundleApp(entry, name) {
   const { outputFiles } = await build({
     entryPoints: [`src/ui/${entry}.ts`],
@@ -20,6 +22,7 @@ async function bundleApp(entry, name) {
 
   const template = await readFile(`src/ui/${name}.html`, "utf8");
   const html = template
+    .replace("<!-- fork-panel-content -->", () => forkPanelContent)
     .replace("<!-- app-styles -->", () => `<style>${styles.text}</style>`)
     .replace("<!-- app-script -->", () => `<script>${script.text.replace(/<\/script/gi, "<\\/script")}</script>`);
   await writeFile(`dist/ui/${name}.html`, html);
