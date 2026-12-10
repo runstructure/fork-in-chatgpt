@@ -131,17 +131,24 @@ test("catalog seed pins produce checked fresh-root forks through local Git remot
       git(dir, "push", "-q", sourceRemote, "main", `refs/tags/${SEED_TAG}`);
 
       // Advance main while retaining the tag so a fresh fork must fetch the pinned commit.
+      const project = base.kind === "project";
+      const blank = base.start === "blank";
       const department = slug === "sundial" ? "engineering" : slug === "alder-advisory" ? "advisory" : "guest-services";
-      const upstreamRoutine = `departments/${department}/routines/fixture-shareable-update.md`;
-      const upstreamRecord = `departments/${department}/records/fixture-upstream-update.md`;
-      writeFileSync(path.join(dir, upstreamRoutine), "---\ntype: routine\nstatus: draft\nowner: owner\nupdated: 2026-12-10\n---\n\n# Fixture Update\n\nReview recent outcome trends.\n");
-      writeFileSync(path.join(dir, upstreamRecord), "---\ntype: record\n---\n\nMarker: PRIVATE-UPSTREAM-FIXTURE.\n");
-      git(dir, "add", upstreamRoutine, upstreamRecord);
-      git(dir, "commit", "-qm", "Add a synthetic routine and a synthetic record");
-      const upstreamSha = git(dir, "rev-parse", "HEAD").trim();
-      git(dir, "push", "-q", sourceRemote, "main");
+      const upstreamFile = project ? "operations/fixture-shareable-update.md" : `departments/${department}/routines/fixture-shareable-update.md`;
+      const upstreamRecord = project ? "machines/records/fixture-upstream-update.md" : `departments/${department}/records/fixture-upstream-update.md`;
+      let upstreamSha = sha;
+      if (!blank) {
+        writeFileSync(path.join(dir, upstreamFile), `---\ntype: ${project ? "canon" : "routine"}\nstatus: draft\nowner: owner\nupdated: 2026-12-10\n---\n\n# Fixture Update\n\nReview recent outcome trends.\n`);
+        writeFileSync(path.join(dir, upstreamRecord), "---\ntype: record\n---\n\nMarker: PRIVATE-UPSTREAM-FIXTURE.\n");
+        git(dir, "add", upstreamFile, upstreamRecord);
+        git(dir, "commit", "-qm", "Add a synthetic operating change and a synthetic record");
+        upstreamSha = git(dir, "rev-parse", "HEAD").trim();
+        git(dir, "push", "-q", sourceRemote, "main");
+      }
 
-      const answers = forkDefaultsForBase(base.repo);
+      const answers = blank
+        ? { client_name: `Example ${base.kind}`, owner_and_voice: "Irene · Plain and useful", about: "Confirm Genesis can start with these details." }
+        : forkDefaultsForBase(base.repo);
       const { receipt, reused } = await createFork(config, base.repo, answers);
       assert.equal(reused, false);
       assert.equal(receipt.base_repo, base.repo);
@@ -165,14 +172,19 @@ test("catalog seed pins produce checked fresh-root forks through local Git remot
       const excluded = seedPaths.filter((file) => !forkPaths.includes(file));
       assert.equal(excluded.length, receipt.skipped_private_count);
       assert.ok(excluded.every((file) => /\/fixture-/.test(file)));
-      assert.ok(excluded.some((file) => file.includes("/records/")));
+      if (!blank) assert.ok(excluded.some((file) => file.includes("/records/")));
       assert.throws(() => git(destination, "grep", "-n", "PRIVATE-", "main"), { status: 1 });
-      assert.ok(!forkPaths.includes(upstreamRoutine));
-      for (const file of IDENTITY_FILES) {
+      assert.ok(!forkPaths.includes(upstreamFile));
+      for (const file of project ? ["README.md", "AGENTS.custom.md"] : IDENTITY_FILES) {
         assert.notEqual(git(destination, "show", `main:${file}`), git(dir, "show", `${sha}:${file}`));
       }
-      assert.ok(git(destination, "show", "main:company/mission.md").includes(answers.about));
-      assert.ok(git(destination, "show", "main:company/people/owner.md").includes(answers.owner_and_voice));
+      assert.ok(git(destination, "show", project ? "main:README.md" : "main:company/mission.md").includes(answers.about));
+      assert.ok(git(destination, "show", project ? "main:AGENTS.custom.md" : "main:company/people/owner.md").includes(answers.owner_and_voice));
+      if (project) {
+        assert.ok(forkPaths.includes("decisions.md"));
+        assert.ok(forkPaths.includes("memory/README.md"));
+        assert.ok(!forkPaths.some((file) => file.startsWith("company/")));
+      }
       assert.equal(parse(git(destination, "show", "main:structure.yml")).name, answers.client_name);
       const manifest = JSON.parse(git(destination, "show", `main:${MANIFEST_PATH}`));
       assert.equal(manifest.base_repo, base.repo);
@@ -195,27 +207,35 @@ test("catalog seed pins produce checked fresh-root forks through local Git remot
       assert.equal(update.base_repo, base.repo);
       assert.equal(update.base_sha, upstreamSha);
       assert.equal(update.fork_sha, receipt.fork_commit_sha);
+      if (blank) {
+        assert.equal(update.up_to_date, true);
+        return;
+      }
       assert.equal(update.skipped_private_count, 1);
-      assert.deepEqual(update.changed_runs_files.map(({ path }) => path), [upstreamRoutine]);
+      assert.deepEqual(update.changed_runs_files.map(({ path }) => path), [upstreamFile]);
       const approval = {
         fork_repo: receipt.fork_repo,
         expected_base_sha: update.base_sha,
         expected_fork_sha: update.fork_sha,
       };
       assert.equal((await applyUpdate(config, { ...approval, expected_base_sha: sha })).status, "stale");
-      const pack = await installPack(config, { fork_repo: receipt.fork_repo, pack_id: "team-onboarding" });
-      assert.equal(pack.status, "installed");
-      assert.equal(pack.receipt.base_name, base.name);
-      assert.equal(pack.receipt.seed_sha, sha);
-      assert.equal((await applyUpdate(config, approval)).status, "stale");
-      const applied = await applyUpdate(config, { ...approval, expected_fork_sha: pack.receipt.fork_commit_sha });
+      let expectedForkSha = approval.expected_fork_sha;
+      if (!project) {
+        const pack = await installPack(config, { fork_repo: receipt.fork_repo, pack_id: "team-onboarding" });
+        assert.equal(pack.status, "installed");
+        assert.equal(pack.receipt.base_name, base.name);
+        assert.equal(pack.receipt.seed_sha, sha);
+        assert.equal((await applyUpdate(config, approval)).status, "stale");
+        expectedForkSha = pack.receipt.fork_commit_sha;
+      }
+      const applied = await applyUpdate(config, { ...approval, expected_fork_sha: expectedForkSha });
       assert.equal(applied.status, "applied");
       assert.equal(applied.ledger.upstream_records_added, 0);
-      assert.deepEqual(applied.ledger.applied_files, [upstreamRoutine]);
+      assert.deepEqual(applied.ledger.applied_files, [upstreamFile]);
       const revised = JSON.parse(git(destination, "show", `main:${MANIFEST_PATH}`));
       assert.equal(revised.base_commit, upstreamSha);
       assert.equal(revised.seed_commit, sha);
-      assert.deepEqual(revised.pack_ids, ["team-onboarding"]);
+      assert.deepEqual(revised.pack_ids, project ? [] : ["team-onboarding"]);
       assert.throws(() => git(destination, "grep", "-n", "PRIVATE-", "main"), { status: 1 });
     });
   }

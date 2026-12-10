@@ -10,17 +10,21 @@
     <div class="app-frame">
       <main id="company-explore" class="surface">
         <header class="flow">
-          <h1>Company Explore</h1>
-          <p class="muted">Start from a company template with its identity, roles, and routines. Private records stay behind.</p>
+          <h1 id="explore-title">Company Explore</h1>
+          <p id="explore-intro" class="muted">Start a company or project from scratch or use a template. Private records stay behind.</p>
         </header>
         <div class="flow explore-search">
           <label for="explore-search">Search templates and packs</label>
-          <input id="explore-search" type="search" placeholder="Try dental or outbound" autocomplete="off" aria-controls="explore-companies explore-packs">
+          <input id="explore-search" type="search" placeholder="Try dental, fleet, or outbound" autocomplete="off" aria-controls="explore-companies explore-projects explore-packs">
         </div>
         <p id="gallery-status" class="muted" role="status">Loading companies…</p>
         <section id="explore-companies" class="stack" aria-labelledby="templates-title" hidden>
           <h2 id="templates-title">Company templates</h2>
           <div id="gallery" class="explore-gallery"></div>
+        </section>
+        <section id="explore-projects" class="stack" aria-labelledby="projects-title" hidden>
+          <h2 id="projects-title">Project templates</h2>
+          <div id="projects-gallery" class="explore-gallery"></div>
         </section>
         <section id="explore-packs" class="stack"></section>
         <p id="search-status" class="muted" role="status"></p>

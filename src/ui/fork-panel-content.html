@@ -65,15 +65,15 @@
     <fieldset id="form-fields" class="stack">
       <legend class="sr-only">Client details</legend>
       <label>
-        New client name
+        <span id="name-field-label">New client name</span>
         <input name="client_name" maxlength="100" required>
       </label>
       <label>
-        Owner and voice
+        <span id="owner-field-label">Owner and voice</span>
         <input name="owner_and_voice" maxlength="240" required>
       </label>
       <label>
-        What does the company do?
+        <span id="about-field-label">What does the company do?</span>
         <textarea name="about" rows="3" maxlength="1200" required></textarea>
       </label>
       <button id="submit-fork" type="submit" class="action primary">Preview fork</button>

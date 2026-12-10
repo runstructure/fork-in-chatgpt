@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEMO_BASE_REPO, forkBaseRepos, SEED_TAG, type ForkBase } from "./bases.ts";
+import { DEMO_BASE_REPO, forkBaseRepos, SEED_TAG, workspaceKinds, type ForkBase } from "./bases.ts";
 import { packIds } from "./pack_catalog.ts";
 
 const repoSlug = z.string().regex(/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i);
@@ -9,11 +9,15 @@ const filePaths = z.array(z.string());
 const githubUrl = z.url({ protocol: /^https$/, hostname: /^github\.com$/ });
 
 export const forkBaseRepoSchema = z.enum(forkBaseRepos);
+const workspaceKindSchema = z.enum(workspaceKinds);
+const startModeSchema = z.enum(["template", "blank"]);
 export const forkBaseReferenceSchema = z.strictObject({
   base_repo: forkBaseRepoSchema,
   base_name: z.string(),
   seed_tag: z.literal(SEED_TAG),
   seed_sha: sha,
+  kind: workspaceKindSchema,
+  start: startModeSchema,
 });
 export type ForkBaseReference = z.infer<typeof forkBaseReferenceSchema>;
 
@@ -30,6 +34,8 @@ export const forkableEntrySchema = z.discriminatedUnion("availability", [
     base_repo: forkBaseRepoSchema,
     seed_tag: z.literal(SEED_TAG),
     seed_sha: sha,
+    kind: workspaceKindSchema,
+    start: startModeSchema,
     private_count: count,
   }),
   z.strictObject({ ...catalogFields, availability: z.literal("preview") }),
@@ -41,6 +47,8 @@ export const listForkableOutputSchema = z.strictObject({
 });
 export const exploreOpenInputSchema = listForkableInputSchema;
 export const exploreOpenOutputSchema = listForkableOutputSchema;
+export const genesisOpenInputSchema = z.strictObject({ kind: workspaceKindSchema });
+export const genesisOpenOutputSchema = listForkableOutputSchema.extend({ start_kind: workspaceKindSchema });
 
 export const forkInputSchema = z.strictObject({ base_repo: z.string() });
 export const FORK_FORM_PRESENTATION = "structure/fork-form";
@@ -72,6 +80,13 @@ const sampleAnswers: Record<ForkBase["repo"], ForkAnswers> = {
     owner_and_voice: "Nell Finch · Warm and practical",
     about: "A small waterfront inn offering short stays with easy arrivals and a staffed front desk.",
   },
+  "runstructure/ai-device-fleet": {
+    client_name: "Harbor AI Lab",
+    owner_and_voice: "Fleet operator · Record changes and verify service health",
+    about: "Manage local AI workstations, shared CI, and maintenance handoffs for a small team.",
+  },
+  "runstructure/company-starter": { client_name: "", owner_and_voice: "", about: "" },
+  "runstructure/project-starter": { client_name: "", owner_and_voice: "", about: "" },
 };
 
 export function forkDefaultsForBase(repo: ForkBase["repo"]): ForkAnswers {

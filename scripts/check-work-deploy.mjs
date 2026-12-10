@@ -6,6 +6,7 @@ const version = "2026-07-28";
 const apps = [
   ["explore.open", "ui://structure/explore", "explore.html"],
   ["list_forkable", "ui://structure/explore/catalog", "explore.html"],
+  ["genesis.open", "ui://structure/explore/catalog", "explore.html"],
   ["fork", "ui://structure/fork-panel", "fork-panel.html"],
   ["install_pack", "ui://structure/fork-panel", "fork-panel.html"],
   ["get_update", "ui://structure/update-card", "update-card.html"],
@@ -58,4 +59,4 @@ await Promise.all([...resources].map(async ([uri, file]) => {
   ]);
   assert.ok(remote.contents[0]?.text === local, `${uri} differs from the locally tested build`);
 }));
-console.log(`Live Work preflight passed for ${origin.origin}. All six tool bindings and four resources match.`);
+console.log(`Live Work preflight passed for ${origin.origin}. All ${apps.length} tool bindings and ${resources.size} resources match.`);

@@ -22,6 +22,8 @@ import {
   forkAnswersSchema,
   forkInputSchema,
   forkOutputSchema,
+  genesisOpenInputSchema,
+  genesisOpenOutputSchema,
   getUpdateInputSchema,
   getUpdateOutputSchema,
   installPackInputSchema,
@@ -41,26 +43,26 @@ const UPDATE_CARD_URI = "ui://structure/update-card";
 const EXPLORE_URI = "ui://structure/explore";
 const EXPLORE_CHAT_URI = "ui://structure/explore/catalog";
 const FORM_KEY = "fork_answers";
-const forkForm = (defaults: ForkAnswers) => ({
+const forkForm = (defaults: ForkAnswers, base: ForkBase) => ({
   type: "object",
   properties: {
     client_name: {
       type: "string",
-      title: "New client name",
+      title: base.kind === "project" ? "Project name" : base.start === "blank" ? "Company name" : "New client name",
       default: defaults.client_name,
       minLength: 1,
       maxLength: 100,
     },
     owner_and_voice: {
       type: "string",
-      title: "Owner and voice",
+      title: base.kind === "project" ? "Project lead and working style" : "Owner and voice",
       default: defaults.owner_and_voice,
       minLength: 1,
       maxLength: 240,
     },
     about: {
       type: "string",
-      title: "What does the company do?",
+      title: base.kind === "project" ? "What are you building?" : "What does the company do?",
       default: defaults.about,
       minLength: 1,
       maxLength: 1200,
@@ -82,6 +84,8 @@ const catalog: ListForkableOutput = {
       base_repo: base.repo,
       seed_tag: SEED_TAG,
       seed_sha: base.seedSha,
+      kind: base.kind,
+      start: base.start,
       ...base.counts,
     } as const)),
     {
@@ -101,9 +105,13 @@ const catalog: ListForkableOutput = {
   ],
 };
 
-function listCatalog() {
-  const text = catalog.entries.map((entry) => {
+function listCatalog(kind?: ForkBase["kind"]) {
+  const entries = kind
+    ? catalog.entries.filter((entry) => entry.availability === "forkable" && entry.kind === kind)
+    : catalog.entries;
+  const text = entries.map((entry) => {
     if (entry.availability === "preview") return `${entry.name} (preview) · ${entry.description}`;
+    if (entry.start === "blank") return `Start a ${entry.kind} from scratch · ${entry.description}`;
 
     const counts = [
       `${entry.playbook_count} operating files`,
@@ -113,7 +121,7 @@ function listCatalog() {
     return [entry.name, ...counts].join(" · ");
   }).join("\n");
   return {
-    structuredContent: catalog,
+    structuredContent: { entries },
     content: [{ type: "text" as const, text }],
   };
 }
@@ -149,7 +157,9 @@ function forkPreview(base: ForkBase, confirmation?: { url: string; token: string
     message: requiresReview
       ? "Select Review client details in the fork card to continue setup."
       : confirmation
-        ? "The prefilled client details are ready. Review them in the fork card before creating the repository."
+        ? base.start === "blank"
+          ? `Enter your ${base.kind} details, then review them before creating the repository.`
+          : "The prefilled client details are ready. Review them in the fork card before creating the repository."
         : "The prefilled client details are ready to preview in the fork card.",
   }, confirmation);
   return requiresReview || answers ? {
@@ -177,14 +187,16 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
   }
   const selected = base;
   const issueConfirmation = () => runtime?.issueConfirmation(selected);
-  const formSchema = forkForm(forkDefaultsForBase(base.repo));
+  const formSchema = forkForm(forkDefaultsForBase(base.repo), base);
 
   const response = context.mcpReq.inputResponses?.[FORM_KEY];
   try {
     const form = requestFormInput(context, {
       key: FORM_KEY,
       mode: "form",
-      message: `Tell us about the company you’re creating from ${base.name} (${SEED_TAG} · ${base.seedSha.slice(0, 7)}).`,
+      message: base.start === "blank"
+        ? `Tell us about the ${base.kind} you’re starting.`
+        : `Tell us about the ${base.kind} you’re creating from ${base.name} (${SEED_TAG} · ${base.seedSha.slice(0, 7)}).`,
       requestedSchema: formSchema,
     });
     if ("resultType" in form) {
@@ -272,7 +284,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
 
       registerAppTool(server, "explore.open", {
         title: "Company Explore",
-        description: "Browse company templates and open a new client fork.",
+        description: "Browse Structure company and project templates and start a new fork.",
         inputSchema: exploreOpenInputSchema,
         outputSchema: exploreOpenOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -280,20 +292,32 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
           ui: { resourceUri: EXPLORE_URI, visibility: ["app"] },
           "openai/ui": { entrypoints: [{ type: "global" }] },
         },
-      }, listCatalog);
+      }, () => listCatalog());
 
       registerAppTool(server, "list_forkable", {
-        title: "List company templates",
-        description: "Open Company Explore in chat and list available company templates with their operating, identity, and private record counts.",
+        title: "List company and project templates",
+        description: "Open Company Explore in chat and list available company and project templates with their operating, identity, and private file counts.",
         inputSchema: listForkableInputSchema,
         outputSchema: listForkableOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
         _meta: { ui: { resourceUri: EXPLORE_CHAT_URI } },
-      }, listCatalog);
+      }, () => listCatalog());
+
+      registerAppTool(server, "genesis.open", {
+        title: "Start a company or project",
+        description: "Open Genesis when someone wants to start a company or start a project. Show a blank scaffold and relevant Structure templates for that kind.",
+        inputSchema: genesisOpenInputSchema,
+        outputSchema: genesisOpenOutputSchema,
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        _meta: { ui: { resourceUri: EXPLORE_CHAT_URI } },
+      }, ({ kind }) => {
+        const result = listCatalog(kind);
+        return { ...result, structuredContent: { ...result.structuredContent, start_kind: kind } };
+      });
 
       registerAppTool(server, "fork", {
-        title: "Fork a company",
-        description: "Open the company form and create a new company from the selected template after approval.",
+        title: "Use a company or project template",
+        description: "Open the setup form for the selected company or project template or blank scaffold. Create its private repository after an explicit user click.",
         inputSchema: forkInputSchema,
         outputSchema: forkOutputSchema,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },

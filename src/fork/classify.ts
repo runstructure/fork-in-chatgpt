@@ -104,6 +104,7 @@ export function classifyFile(file: string, text: string, mode = "100644"): FileB
     const type = metadata.get("type");
     const rung = metadata.get("rung");
     if (metadata.has("private") && metadata.get("private") !== false) return "private";
+    if (file === "conventions.md" && type === "canon" && rung === "standard") return "runs";
     if (metadata.has("rung") && rung !== "identity" && rung !== "runs") return "private";
     if (type === undefined && !metadata.has("type")) {
       if (!framework || metadata.has("rung")) return "private";

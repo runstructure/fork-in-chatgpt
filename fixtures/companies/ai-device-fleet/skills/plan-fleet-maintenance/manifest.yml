@@ -1,0 +1,4 @@
+type: skill
+name: plan-fleet-maintenance
+about: Plan one maintenance change with verification and rollback.
+version: 0.1.0

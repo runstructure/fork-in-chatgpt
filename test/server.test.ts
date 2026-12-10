@@ -120,7 +120,7 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
       }> };
     }).result.tools;
     assert.deepEqual(toolList.map((tool) => tool.name).sort(), [
-      "check", "explore.open", "fork", "list_forkable", "propose", "status",
+      "check", "explore.open", "fork", "genesis.open", "list_forkable", "propose", "status",
     ]);
     const forkTool = toolList.find((tool) => tool.name === "fork");
     assert.ok(forkTool?.outputSchema);

@@ -10,6 +10,13 @@ export const IDENTITY_FILES = [
   "company/voices/company.md",
 ] as const;
 
+export function newProjectIdentity(answers: ForkAnswers): Record<string, string> {
+  return {
+    "README.md": `# ${answers.client_name}\n\n${answers.about}\n\n## Start here\n\n- [Conventions](conventions.md)\n- [Decisions](decisions.md)\n`,
+    "AGENTS.custom.md": `# Project working agreements\n\n${answers.owner_and_voice}\n`,
+  };
+}
+
 export function resetStructureName(text: string, clientName: string): string {
   const yaml = parseYamlMap(text);
   yaml.set("name", clientName);

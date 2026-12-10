@@ -4,7 +4,7 @@ import { DEMO_BASE_REPO, SEED_TAG, isForkBaseRepo } from "./bases.ts";
 import {
   classifyFile, isAlwaysPrivate, isGeneratedPath, isHookPath, isRegularMode, referencesPrivatePath,
 } from "./classify.ts";
-import { IDENTITY_FILES, originalNamePattern, newIdentity, resetStructureName } from "./identity.ts";
+import { originalNamePattern, newIdentity, newProjectIdentity, resetStructureName } from "./identity.ts";
 import { creationDescription, creationId, manifestText, MANIFEST_PATH, readForkRevision } from "./manifest.ts";
 import { readInstalledPackReceipt } from "./pack.ts";
 import {
@@ -58,7 +58,11 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
       const tree = await readGitTree(source, seed);
       const bands = { runs: 0, identity: 0, excluded_private: 0 };
       const forkedAt = new Date().toISOString();
-      const identity = newIdentity({ client_name, owner_and_voice, about }, forkedAt.slice(0, 10), legacyBase ? "Practice Owner" : "Company Owner");
+      const answers = { client_name, owner_and_voice, about };
+      const date = forkedAt.slice(0, 10);
+      const identity: Record<string, string> = base.kind === "project"
+        ? newProjectIdentity(answers)
+        : newIdentity(answers, date, legacyBase ? "Practice Owner" : "Company Owner");
       const resetPaths = new Set<string>();
       const privatePaths = new Set<string>();
       const playbook: { file: string; content: string; mode: string }[] = [];
@@ -80,13 +84,17 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
           if (!Object.hasOwn(identity, file)) throw new Error("Unexpected identity layout.");
           resetPaths.add(file);
           bands.identity++;
-          await writeText(destination, file, identity[file as keyof typeof identity]);
+          await writeText(destination, file, identity[file]);
         } else if (band === "runs") {
           const content = file === "structure.yml" ? resetStructureName(text, client_name) : text;
           playbook.push({ file, content, mode: entry.mode });
         }
       }
-      if (resetPaths.size !== IDENTITY_FILES.length) throw new Error("Incomplete demo identity.");
+      if (resetPaths.size !== Object.keys(identity).length) throw new Error("Incomplete template identity.");
+      if (base.kind === "project") {
+        await writeText(destination, "decisions.md", `---\ntype: record\nstanding: active\nowner: owner\nupdated: ${date}\n---\n\n# Decisions\n\nRecord each decision, its rationale, and its date.\n`);
+        await writeText(destination, "memory/README.md", "# Memory\n\nKeep working notes and checkpoints here.\n");
+      }
       bands.excluded_private = privatePaths.size;
       for (const { file, content, mode } of playbook) {
         if (referencesPrivatePath(file, content, privatePaths)) {

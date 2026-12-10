@@ -5,6 +5,7 @@ import "./cards.css";
 import "./explore.css";
 import {
   exploreOpenOutputSchema,
+  genesisOpenOutputSchema,
   listForkableOutputSchema,
   type ExploreOpenOutput,
   type ForkBaseReference,
@@ -14,7 +15,11 @@ import { mountExplorePack } from "./explore_pack.ts";
 import { mountForkPanel } from "./fork_panel_view.ts";
 
 const gallery = document.querySelector<HTMLDivElement>("#gallery")!;
+const projectGallery = document.querySelector<HTMLDivElement>("#projects-gallery")!;
+const projectsSection = document.querySelector<HTMLElement>("#explore-projects")!;
 const explore = document.querySelector<HTMLElement>("#company-explore")!;
+const exploreTitle = document.querySelector<HTMLHeadingElement>("#explore-title")!;
+const exploreIntro = document.querySelector<HTMLParagraphElement>("#explore-intro")!;
 const companiesSection = document.querySelector<HTMLElement>("#explore-companies")!;
 const packsSection = document.querySelector<HTMLElement>("#explore-packs")!;
 const search = document.querySelector<HTMLInputElement>("#explore-search")!;
@@ -40,6 +45,7 @@ let receivedCatalog = false;
 let fallbackTimer: number | undefined;
 let selection: { base: ForkBaseReference; button: HTMLButtonElement } | undefined;
 let catalogEntries: ForkableEntry[] = [];
+let startKind: ForkBaseReference["kind"] | undefined;
 
 function openFork(base: ForkBaseReference, button: HTMLButtonElement) {
   if (!connected || !forkPanel.hidden) return;
@@ -88,7 +94,9 @@ forkInChat.addEventListener("click", async () => {
 function renderCard(entry: ForkableEntry) {
   const forkable = entry.availability === "forkable";
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
-  card.querySelector(".company-availability")!.textContent = forkable ? "Forkable" : "Preview";
+  const availability = card.querySelector<HTMLElement>(".company-availability")!;
+  availability.textContent = forkable ? "Forkable" : "Preview";
+  availability.hidden = forkable && entry.start === "blank";
   card.querySelector("h3")!.textContent = entry.name;
   card.querySelector(".company-description")!.textContent = entry.description;
 
@@ -105,15 +113,19 @@ function renderCard(entry: ForkableEntry) {
     badge.textContent = `${count} ${label}`;
     counts.append(badge);
   }
-  counts.hidden = counts.childElementCount === 0;
+  counts.hidden = counts.childElementCount === 0 || (forkable && entry.start === "blank");
 
   if (forkable) {
-    const base = { base_name: entry.name, base_repo: entry.base_repo, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha };
+    const base = {
+      base_name: entry.name, base_repo: entry.base_repo, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha,
+      kind: entry.kind, start: entry.start,
+    };
     card.classList.add("featured");
     const button = card.querySelector("button")!;
     button.hidden = false;
     button.disabled = !connected;
-    button.setAttribute("aria-label", `Use ${entry.name} template`);
+    if (entry.start === "blank") button.textContent = `Start a ${entry.kind} from scratch`;
+    else button.setAttribute("aria-label", `Use ${entry.name} template`);
     button.addEventListener("click", () => openFork(base, button));
   }
   return card;
@@ -121,33 +133,51 @@ function renderCard(entry: ForkableEntry) {
 
 function renderSearchResults() {
   const query = search.value;
-  const packMatches = pack.setQuery(query);
+  const packMatches = startKind !== "project" && pack.setQuery(query);
+  if (startKind === "project") packsSection.hidden = true;
 
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const visibleEntries = catalogEntries.filter(({ name, description }) => {
     const searchable = `${name} ${description}`.toLowerCase();
     return terms.every((term) => searchable.includes(term));
   });
-  gallery.replaceChildren(...visibleEntries.map(renderCard));
-  companiesSection.hidden = visibleEntries.length === 0;
-  searchStatus.textContent = terms.length && companiesSection.hidden && !packMatches
+  const projects = visibleEntries.filter((entry) => entry.availability === "forkable" && entry.kind === "project");
+  const companies = visibleEntries.filter((entry) => entry.availability === "preview" || entry.kind === "company");
+  gallery.replaceChildren(...companies.map(renderCard));
+  projectGallery.replaceChildren(...projects.map(renderCard));
+  companiesSection.hidden = companies.length === 0;
+  projectsSection.hidden = projects.length === 0;
+  searchStatus.textContent = terms.length && companiesSection.hidden && projectsSection.hidden && !packMatches
     ? "No templates or packs match your search."
     : "";
 }
 
 search.addEventListener("input", renderSearchResults);
 
-function renderCatalog({ entries }: ExploreOpenOutput) {
+function renderCatalog({ entries }: ExploreOpenOutput, kind?: ForkBaseReference["kind"]) {
+  startKind = kind;
+  exploreTitle.textContent = kind ? `Start a ${kind}` : "Company Explore";
+  exploreIntro.textContent = kind
+    ? "Start from scratch or use a template. You’ll review the details before creating a private repository."
+    : "Start a company or project from scratch or use a template. Private records stay behind.";
   catalogEntries = entries;
   catalogStatus.textContent = entries.some((entry) => entry.availability === "forkable")
     ? ""
-    : "No forkable company templates are available.";
+    : "No templates are available.";
   renderSearchResults();
 }
 
 app.ontoolresult = ({ structuredContent, isError }) => {
+  if (isError) return;
+  const genesis = genesisOpenOutputSchema.safeParse(structuredContent);
+  if (genesis.success) {
+    receivedCatalog = true;
+    window.clearTimeout(fallbackTimer);
+    renderCatalog(genesis.data, genesis.data.start_kind);
+    return;
+  }
   const catalog = exploreOpenOutputSchema.safeParse(structuredContent);
-  if (isError || !catalog.success) return;
+  if (!catalog.success) return;
   receivedCatalog = true;
   window.clearTimeout(fallbackTimer);
   renderCatalog(catalog.data);

@@ -59,6 +59,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const previewDetails = root.querySelector<HTMLDetailsElement>("#preview-details")!;
   const formLabel = root.querySelector<HTMLElement>("#form-label")!;
   const previewForm = root.querySelector<HTMLFormElement>("#preview-form")!;
+  const nameFieldLabel = root.querySelector<HTMLElement>("#name-field-label")!;
+  const ownerFieldLabel = root.querySelector<HTMLElement>("#owner-field-label")!;
+  const aboutFieldLabel = root.querySelector<HTMLElement>("#about-field-label")!;
   const submitFork = root.querySelector<HTMLButtonElement>("#submit-fork")!;
   const previewError = root.querySelector<HTMLParagraphElement>("#preview-error")!;
   const previewSummary = root.querySelector<HTMLDivElement>("#preview-summary")!;
@@ -109,6 +112,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function selectBase(base: ForkBaseReference) {
     selectedBase = base;
+    const project = base.kind === "project";
+    nameFieldLabel.textContent = project ? "Project name" : base.start === "blank" ? "Company name" : "New client name";
+    ownerFieldLabel.textContent = project ? "Project lead and working style" : "Owner and voice";
+    aboutFieldLabel.textContent = project ? "What are you building?" : "What does the company do?";
     const defaults = forkDefaultsForBase(base.base_repo);
     for (const [name, value] of Object.entries(defaults)) {
       const field = previewForm.elements.namedItem(name);
@@ -119,6 +126,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function seedLabel(base: ForkBaseReference) {
     return `${base.base_name} (${base.seed_tag} · ${base.seed_sha.slice(0, 7)})`;
+  }
+
+  function setupTitle(base: ForkBaseReference) {
+    return base.start === "blank" ? `Start a ${base.kind}` : `Fork ${base.base_name}`;
   }
 
   function syncPackButtons() {
@@ -134,13 +145,14 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function renderReceipt(receipt: ForkReceipt) {
     currentReceipt = receipt;
+    const base = findForkBase(receipt.base_repo);
     const packsInstalled = receipt.pack_ids.length > 0;
     forkTitle.textContent = receipt.client_name;
     playbookCount.textContent = String(receipt.playbook_count);
     const packFiles = countPackFiles(receipt);
     playbookNote.textContent = packFiles > 0 && packFiles <= receipt.playbook_count
       ? `${receipt.playbook_count - packFiles} from template + ${packFiles} from packs`
-      : "Copied from the template";
+      : base?.start === "blank" ? "Starter files" : "Copied from the template";
     identityCount.textContent = String(receipt.identity_count);
     privateCount.textContent = String(receipt.skipped_private_count);
     const errors = receipt.check_errors;
@@ -156,7 +168,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     commitLink.href = new URL(`/${receipt.fork_repo}/commit/${receipt.fork_commit_sha}`, "https://github.com").href;
     commitLink.textContent = `View commit ${receipt.fork_commit_sha.slice(0, 7)}`;
 
-    packPanel.hidden = !packsInstalled && errors !== 0;
+    namesStatus.hidden = base?.start === "blank";
+    checkForUpdates.hidden = base?.start === "blank";
+    packPanel.hidden = base?.kind === "project" || (!packsInstalled && errors !== 0);
     packStatus.textContent = "";
     syncPackButtons();
   }
@@ -166,10 +180,12 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const completed = status === "forked";
     stagedAnswers = undefined;
     confirmation = completed ? undefined : nextConfirmation;
-    forkTitle.textContent = (confirmation || canReview) && selectedBase ? `Fork ${selectedBase.base_name}` : forkTitles[status];
+    forkTitle.textContent = (confirmation || canReview) && selectedBase ? setupTitle(selectedBase) : forkTitles[status];
     forkMessage.textContent = confirmation && !canReview && selectedBase
-      ? `Enter the details for the new client using ${seedLabel(selectedBase)}.`
-      : completed && selectedBase ? `Playbook from ${seedLabel(selectedBase)}.` : message;
+      ? selectedBase.start === "blank"
+        ? `Enter your ${selectedBase.kind} details.`
+        : `Enter the details for the new ${selectedBase.kind} using ${seedLabel(selectedBase)}.`
+      : message;
     previewDetails.open = Boolean(confirmation) && !canReview;
     previewDetails.hidden = completed || canReview || !selectedBase;
     reviewDetails.hidden = !canReview;
@@ -177,10 +193,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     previewSummary.hidden = true;
     confirmDetails.hidden = true;
     editDetails.disabled = false;
-    createForkButton.textContent = "Create fork";
+    createForkButton.textContent = selectedBase?.start === "blank" ? `Create ${selectedBase.kind}` : "Create fork";
     receiptPanel.hidden = !completed || !receipt;
     previewError.textContent = "";
-    formLabel.textContent = confirmation ? "Open client details" : "Open preview form";
+    formLabel.textContent = confirmation ? `Open ${selectedBase?.kind ?? "client"} details` : "Open preview form";
     submitFork.textContent = confirmation ? "Review details" : "Preview fork";
     if (completed && receipt) renderReceipt(receipt);
   }
@@ -310,8 +326,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const { client_name, owner_and_voice, about } = answers.data;
     if (confirmation && selectedBase) {
       stagedAnswers = answers.data;
-      forkTitle.textContent = "Review client details";
-      forkMessage.textContent = `Create a private GitHub repository for ${client_name} using the ${seedLabel(selectedBase)} template.`;
+      forkTitle.textContent = selectedBase.kind === "project" ? "Review project details" : "Review client details";
+      const source = selectedBase.start === "blank" ? "" : ` using the ${seedLabel(selectedBase)} template`;
+      forkMessage.textContent = `Create a private GitHub repository for ${client_name}${source}.`;
       previewDetails.hidden = true;
       confirmDetails.hidden = false;
       catalogPanel.hidden = true;
@@ -404,9 +421,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
         counts.textContent = bands.join(" · ");
         forkButton.type = "button";
         forkButton.className = "action";
-        forkButton.textContent = `Use ${entry.name} template`;
+        forkButton.textContent = entry.start === "blank" ? `Start a ${entry.kind} from scratch` : `Use ${entry.name} template`;
         forkButton.addEventListener("click", () => void openDetails({
           base_repo: entry.base_repo, base_name: entry.name, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha,
+          kind: entry.kind, start: entry.start,
         }));
         item.append(name, counts, forkButton);
         catalogEntries.append(item);
@@ -437,7 +455,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     reviewDetails.disabled = true;
     if (navigation) navigation.disabled = true;
     renderResult({ status: "preview", message: "Opening the client details…" });
-    forkTitle.textContent = `Fork ${base.base_name}`;
+    forkTitle.textContent = setupTitle(base);
     previewDetails.hidden = true;
     forkTitle.focus();
 

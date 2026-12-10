@@ -144,6 +144,7 @@ export async function installPack(config: ServerConfig, input: InstallPackInput)
     const { fork_repo, pack_id } = installPackInputSchema.parse(input);
     if (!config.githubToken) throw new Error("Missing GitHub write credentials.");
     const fork = await readForkRevision(config, fork_repo);
+    if (trustedBase(fork.manifest.base_repo).kind === "project") throw new Error("This pack is for company templates.");
     const installed = await readInstalledPackReceipt(config, fork, pack_id);
     if (installed) return alreadyInstalled(installed, name);
 

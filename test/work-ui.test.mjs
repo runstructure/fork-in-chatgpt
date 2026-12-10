@@ -278,7 +278,7 @@ test("each new gallery card keeps its selected seed through review and creation"
   });
   const { frame, calls, confirmations } = await openCard(t, fixture, "explore.open", {});
   const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
-  const bases = forkBases.slice(1);
+  const bases = forkBases.slice(1).filter((base) => base.kind === "company" && base.start === "template");
   for (const [index, base] of bases.entries()) {
     const answers = forkDefaultsForBase(base.repo);
     await search.fill(base.name);
@@ -298,6 +298,52 @@ test("each new gallery card keeps its selected seed through review and creation"
     assert.equal(await button.evaluate((element) => element.ownerDocument.activeElement === element), true);
   }
   assert.deepEqual(calls, bases.map((base) => ({ name: "fork", args: { base_repo: base.repo } })));
+});
+
+test("Genesis offers blank projects and the Fleet template in a project-only view", async (t) => {
+  const writes = [];
+  const fixture = await startFixture(t, {
+    async createFork(_config, repo, answers, sha) {
+      writes.push({ repo, answers });
+      const base = forkBases.find((entry) => entry.repo === repo);
+      return { reused: false, receipt: {
+        ...receipt, base_repo: repo, base_name: base.name, base_sha: sha, seed_sha: sha, client_name: answers.client_name,
+        playbook_count: base.counts.playbook_count, identity_count: base.counts.identity_count, skipped_private_count: base.counts.private_count,
+      } };
+    },
+  });
+  const { frame, confirmations } = await openCard(t, fixture, "genesis.open", { kind: "project" });
+  await frame.getByRole("heading", { name: "Start a project", exact: true }).waitFor();
+  assert.equal(await frame.getByRole("heading", { name: "Company templates" }).count(), 0);
+  assert.equal(await frame.getByRole("heading", { name: "Optional workflow packs" }).count(), 0);
+  await frame.getByRole("button", { name: "Start a project from scratch" }).click();
+  const projectName = frame.getByRole("textbox", { name: "Project name" });
+  await projectName.waitFor();
+  assert.equal(await projectName.inputValue(), "");
+  await projectName.fill("Ridge Project");
+  await frame.getByRole("textbox", { name: "Project lead and working style" }).fill("Sam · Verify and document changes");
+  await frame.getByRole("textbox", { name: "What are you building?" }).fill("A private research workspace.");
+  await frame.getByRole("button", { name: "Review details", exact: true }).click();
+  await frame.getByRole("heading", { name: "Review project details" }).waitFor();
+  assert.deepEqual(confirmations, []);
+  assert.deepEqual(writes, []);
+  await frame.getByRole("button", { name: "Create project", exact: true }).click();
+  await frame.getByRole("heading", { name: "Ridge Project", exact: true }).waitFor();
+  assert.equal(writes[0].repo, "runstructure/project-starter");
+  assert.equal(await frame.getByRole("button", { name: "Check for updates" }).count(), 0);
+
+  await frame.getByRole("button", { name: "Back to templates" }).click();
+  await frame.getByRole("button", { name: "Use AI Device Fleet template" }).click();
+  await projectName.waitFor();
+  assert.equal(await projectName.inputValue(), "Harbor AI Lab");
+  await frame.getByRole("button", { name: "Review details", exact: true }).click();
+  await frame.getByText(/AI Device Fleet \(seed-v1/).waitFor();
+  assert.equal(writes.length, 1);
+  await frame.getByRole("button", { name: "Create fork", exact: true }).click();
+  await frame.getByRole("heading", { name: "Harbor AI Lab", exact: true }).waitFor();
+  await frame.getByRole("button", { name: "Check for updates" }).waitFor();
+  assert.equal(writes[1].repo, "runstructure/ai-device-fleet");
+  assert.equal(confirmations.length, 2);
 });
 
 test("the gallery pack waits for a valid destination and displays the install receipt", async (t) => {

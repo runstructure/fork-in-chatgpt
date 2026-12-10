@@ -1,0 +1,9 @@
+version: 1
+name: Company Starter
+maintainer: owner
+gating:
+  company/: founder
+  departments/*/mission.md: founder
+  memory/: open
+defaults:
+  runner: codex-cli

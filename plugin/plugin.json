@@ -1,15 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "structure-fork",
-  "version": "0.4.0",
-  "description": "Fork company templates, add optional workflow packs, and review upstream updates in ChatGPT.",
+  "version": "0.5.0",
+  "description": "Start companies and projects from scratch or from a Structure template in ChatGPT.",
   "author": { "name": "Structure" },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Structure",
-        "shortDescription": "Fork company templates",
-        "longDescription": "Create a client company from a template that includes identity, roles, and routines. Add outbound, referral, or team onboarding workflows as needed, then review and approve upstream updates.",
+        "shortDescription": "Start companies and projects",
+        "longDescription": "Start with a blank Structure scaffold or choose a company or project template. Add workflow packs to companies and review upstream operating changes before applying them.",
         "developerName": "Structure",
         "category": "Business & Operations",
         "capabilities": ["Interactive", "Read", "Write"],
