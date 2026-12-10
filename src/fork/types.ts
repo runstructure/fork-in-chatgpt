@@ -30,6 +30,11 @@ export const forkAnswersSchema = z.strictObject({
   owner_and_voice: z.string().trim().min(1).max(240),
   about: z.string().trim().min(1).max(1200),
 });
+export const forkAnswerDefaults = {
+  client_name: "Maple Vet Clinic",
+  owner_and_voice: "Dr. Priya Raman · Warm, brief, no jargon",
+  about: "A two-vet clinic for dogs and cats in Portland.",
+} satisfies z.input<typeof forkAnswersSchema>;
 
 export const forkReceiptSchema = z.strictObject({
   base_repo: repoSlug,

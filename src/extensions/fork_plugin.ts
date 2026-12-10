@@ -13,6 +13,7 @@ import { DEMO_BASE_REPO, isForkBaseRepo } from "../fork/bases.ts";
 import {
   baseUpdatedInputSchema,
   baseUpdatedPayloadSchema,
+  forkAnswerDefaults,
   forkAnswersSchema,
   forkInputSchema,
   forkOutputSchema,
@@ -27,32 +28,27 @@ import type { McpServerExtension } from "../mcp/server.ts";
 const FORK_PANEL_URI = "ui://structure/fork-panel";
 const FORK_PANEL_HTML = new URL("../../dist/ui/fork-panel.html", import.meta.url);
 const FORM_KEY = "fork_answers";
-const defaults = {
-  client_name: "Maple Vet Clinic",
-  owner_and_voice: "Dr. Priya Raman · Warm, brief, no jargon",
-  about: "A two-vet clinic for dogs and cats in Portland.",
-};
 const formSchema = {
   type: "object",
   properties: {
     client_name: {
       type: "string",
       title: "New client name",
-      default: defaults.client_name,
+      default: forkAnswerDefaults.client_name,
       minLength: 1,
       maxLength: 100,
     },
     owner_and_voice: {
       type: "string",
       title: "Owner and voice",
-      default: defaults.owner_and_voice,
+      default: forkAnswerDefaults.owner_and_voice,
       minLength: 1,
       maxLength: 240,
     },
     about: {
       type: "string",
       title: "What does the company do?",
-      default: defaults.about,
+      default: forkAnswerDefaults.about,
       minLength: 1,
       maxLength: 1200,
     },
@@ -131,7 +127,7 @@ const handleFork: ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> 
     if (response === undefined) {
       return forkResult({
         status: "preview",
-        client_name: defaults.client_name,
+        client_name: forkAnswerDefaults.client_name,
         message: "This client lacks native form support. Showing the fork preview with demo defaults.",
       });
     }

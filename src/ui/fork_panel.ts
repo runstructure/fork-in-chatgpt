@@ -1,6 +1,12 @@
 import { App } from "@modelcontextprotocol/ext-apps";
 import "@openai/mcp-extensions/app/styles.css";
-import { forkOutputSchema, listForkableOutputSchema } from "../fork/types.ts";
+import {
+  forkAnswerDefaults,
+  forkAnswersSchema,
+  forkOutputSchema,
+  listForkableOutputSchema,
+  type ForkOutput,
+} from "../fork/types.ts";
 
 const forkTitles = {
   preview: "Fork preview",
@@ -11,6 +17,12 @@ const forkTitles = {
 
 const forkTitle = document.querySelector<HTMLHeadingElement>("#fork-title")!;
 const forkMessage = document.querySelector<HTMLParagraphElement>("#fork-message")!;
+const previewDetails = document.querySelector<HTMLDetailsElement>("#preview-details")!;
+const previewForm = document.querySelector<HTMLFormElement>("#preview-form")!;
+const previewError = document.querySelector<HTMLParagraphElement>("#preview-error")!;
+const previewSummary = document.querySelector<HTMLDivElement>("#preview-summary")!;
+const previewOwner = document.querySelector<HTMLParagraphElement>("#preview-owner")!;
+const previewAbout = document.querySelector<HTMLParagraphElement>("#preview-about")!;
 const listButton = document.querySelector<HTMLButtonElement>("#list-forkable")!;
 const catalogStatus = document.querySelector<HTMLParagraphElement>("#catalog-status")!;
 const catalogEntries = document.querySelector<HTMLUListElement>("#catalog-entries")!;
@@ -20,14 +32,46 @@ const app = new App(
   { availableDisplayModes: ["inline", "fullscreen"] },
 );
 
-app.ontoolresult = ({ structuredContent }) => {
-  const receipt = forkOutputSchema.safeParse(structuredContent);
-  if (!receipt.success) return;
-
-  const { status, message } = receipt.data;
+function renderResult({ status, message }: ForkOutput) {
   forkTitle.textContent = forkTitles[status];
   forkMessage.textContent = message;
+  previewDetails.open = false;
+  previewDetails.hidden = status !== "cancelled";
+  previewSummary.hidden = true;
+  previewError.hidden = true;
+}
+
+app.ontoolresult = ({ structuredContent }) => {
+  const receipt = forkOutputSchema.safeParse(structuredContent);
+  if (receipt.success) renderResult(receipt.data);
 };
+
+for (const [name, value] of Object.entries(forkAnswerDefaults)) {
+  const field = previewForm.elements.namedItem(name);
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    field.defaultValue = value;
+  }
+}
+
+previewForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const answers = forkAnswersSchema.safeParse(Object.fromEntries(new FormData(previewForm)));
+  if (!answers.success) {
+    previewError.textContent = "Complete all three fields.";
+    previewError.hidden = false;
+    return;
+  }
+
+  const { client_name, owner_and_voice, about } = answers.data;
+  renderResult({
+    status: "preview",
+    client_name,
+    message: `Fork preview for ${client_name}.`,
+  });
+  previewOwner.textContent = owner_and_voice;
+  previewAbout.textContent = about;
+  previewSummary.hidden = false;
+});
 
 listButton.addEventListener("click", async () => {
   listButton.disabled = true;

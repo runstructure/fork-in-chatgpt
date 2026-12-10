@@ -11,6 +11,25 @@
       #fork-message:not(:empty), #catalog-status:not(:empty) { margin-block-start: 6px; }
       ul { margin: 0; padding-inline-start: 1.25em; }
       li { margin-block-start: 8px; }
+      #preview-details { margin-block-start: 12px; }
+      #preview-details summary { cursor: pointer; font-weight: 600; }
+      #preview-form {
+        display: grid;
+        gap: 10px;
+        margin-block-start: 12px;
+        max-inline-size: 36rem;
+      }
+      #preview-form label { display: grid; gap: 4px; }
+      #preview-form :is(input, textarea) {
+        font: inherit;
+        color: var(--foreground);
+        background: var(--background);
+        border: 1px solid var(--input);
+        border-radius: 6px;
+        padding: 7px 10px;
+      }
+      #preview-form .btn { justify-self: start; }
+      #preview-summary p { margin-block-start: 6px; }
       .catalog {
         margin-block-start: 12px;
         padding-block-start: 12px;
@@ -24,7 +43,30 @@
       <section aria-live="polite">
         <h1 id="fork-title">Fork receipt</h1>
         <p id="fork-message">Waiting for the fork result…</p>
+        <div id="preview-summary" hidden>
+          <p id="preview-owner"></p>
+          <p id="preview-about"></p>
+        </div>
       </section>
+      <details id="preview-details" hidden>
+        <summary>Open preview form</summary>
+        <form id="preview-form">
+          <label>
+            New client name
+            <input name="client_name" maxlength="100" required>
+          </label>
+          <label>
+            Owner and voice
+            <input name="owner_and_voice" maxlength="240" required>
+          </label>
+          <label>
+            What does the company do?
+            <textarea name="about" rows="3" maxlength="1200" required></textarea>
+          </label>
+          <button type="submit" class="btn cursor-interaction">Preview fork</button>
+          <p id="preview-error" role="status" hidden></p>
+        </form>
+      </details>
       <section class="catalog" aria-label="Forkable companies">
         <button id="list-forkable" class="btn cursor-interaction" type="button" disabled>
           List forkable companies
