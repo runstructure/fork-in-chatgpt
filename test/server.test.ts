@@ -153,7 +153,7 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
       ["Elm & Ink Studio", "preview", undefined, 0, 0, undefined],
       ["Cedarline Field Services", "preview", undefined, 0, 0, undefined],
     ]);
-    assert.match(exploreResult.content[0].text, /Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records/);
+    assert.match(exploreResult.content[0].text, /Bright Smile Dental · 28 operating files · 5 identity files · 6 private records/);
     for (const entry of entries.filter((item) => item.availability === "preview")) {
       assert.ok(exploreResult.content[0].text.includes(`${entry.name} (preview) · ${entry.description}`));
     }
@@ -659,7 +659,7 @@ test("the app confirmation is private to the UI and creates one fork on explicit
     assert.equal(writes, 1);
     const reused = await confirm(declinedGrant.token);
     assert.equal(reused.status, 200);
-    assert.match((await reused.json() as { message: string }).message, /^Opened the existing fork at runstructure\/maple-vet/);
+    assert.match((await reused.json() as { message: string }).message, /^Existing company repository · runstructure\/maple-vet/);
   } finally {
     await cleanup();
   }

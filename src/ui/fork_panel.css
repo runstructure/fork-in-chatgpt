@@ -29,14 +29,15 @@
 .band-note { font-size: 13px; color: #475569; }
 .private .band-note { color: #e2e8f0; }
 
-.fork-next {
-  padding: 12px;
-  border: 1px solid #bfdbfe;
-  border-radius: 10px;
-  background: #eff6ff;
-}
+.fork-actions { gap: 8px 16px; margin-block-end: 8px; }
+.fork-actions a.action { text-decoration: none; }
+.fork-actions .commit-link { font-size: 13px; }
 
-.fork-next a.action { text-decoration: none; }
+.receipt-packs {
+  margin-block-start: 10px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid #cbd5e1;
+}
 
 .receipt-pack {
   display: flex;
@@ -44,16 +45,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  background: #f8fafc;
+  padding-block: 10px;
 }
 
+.receipt-pack + .receipt-pack { border-block-start: 1px solid #e2e8f0; }
 .receipt-pack > .flow { flex: 1 1 200px; }
 .receipt-pack h3 { margin: 0; font-size: 15px; }
 .receipt-pack p { font-size: 13px; }
-#pack-summary { justify-self: start; }
 
 #preview-details summary { cursor: pointer; font-weight: 700; }
 #preview-form { display: grid; gap: 8px; margin-block-start: 10px; }

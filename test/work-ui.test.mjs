@@ -218,7 +218,7 @@ test("chat review opens in place and only the separate Create fork button submit
   await checkClientFields(frame, reviewedAnswers);
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
   await frame.getByRole("button", { name: "Create fork" }).click();
-  await frame.getByRole("heading", { name: "Maple Vet Clinic fork receipt" }).waitFor();
+  await frame.getByRole("heading", { name: "Maple Vet Clinic" }).waitFor();
   assert.deepEqual(calls, []);
   assert.deepEqual(messages, []);
   assert.equal(confirmations.length, 1);
@@ -226,13 +226,17 @@ test("chat review opens in place and only the separate Create fork button submit
   assert.deepEqual(writes, [{ repo: DEMO_BASE_REPO, answers: reviewedAnswers }]);
   assert.equal(await frame.locator("#playbook-count").textContent(), "28");
   assert.equal(await frame.locator("#private-count").textContent(), "6");
-  const playbook = frame.getByRole("link", { name: "Open playbook on GitHub" });
-  assert.equal(await playbook.getAttribute("href"), receipt.fork_url);
-  await frame.getByRole("heading", { name: "Optional packs" }).waitFor();
+  const repository = frame.getByRole("link", { name: "Open repository on GitHub" });
+  assert.equal(await repository.getAttribute("href"), receipt.fork_url);
+  const packs = frame.getByRole("heading", { name: "Optional workflow packs" });
+  await packs.waitFor();
+  assert.ok((await repository.boundingBox()).y < (await frame.locator("#playbook-count").boundingBox()).y);
+  assert.ok((await repository.boundingBox()).y < (await packs.boundingBox()).y);
   assert.deepEqual(installs, []);
   await frame.getByRole("button", { name: "Install Team Onboarding" }).click();
-  await frame.getByText("28 base + 3 from packs = 31 playbook · 0 errors").waitFor();
-  await frame.getByRole("button", { name: "Install GTM Pack" }).waitFor();
+  await frame.getByText("28 from template + 3 from packs", { exact: true }).waitFor();
+  assert.equal(await frame.locator("#playbook-count").textContent(), "31");
+  await frame.getByRole("button", { name: "Install Go-to-market" }).waitFor();
   await frame.getByRole("button", { name: "Install Referral Partners" }).waitFor();
   assert.equal(await frame.getByRole("button", { name: "Install Team Onboarding" }).count(), 0);
   assert.deepEqual(installs, [{ fork_repo: forkRepo, pack_id: "team-onboarding" }]);
@@ -243,9 +247,9 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   const answers = { ...forkAnswerDefaults, client_name: "Custom Vet Clinic" };
   const { frame, uri, calls, messages, confirmations } = await openCard(t, fixture, "list_forkable", {}, { action: "accept", content: answers });
   assert.equal(uri, "ui://structure/explore/catalog");
-  const search = frame.getByRole("searchbox", { name: "Search playbooks and packs" });
+  const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
   await search.fill("bright dental");
-  await frame.getByRole("button", { name: "Fork Bright Smile Dental" }).click();
+  await frame.getByRole("button", { name: "Use Bright Smile Dental template" }).click();
   await checkClientFields(frame, answers);
   assert.equal(await frame.getByRole("button", { name: "Open in new chat" }).count(), 0);
   assert.equal(await frame.getByRole("button", { name: "Create fork" }).count(), 0);
@@ -254,7 +258,7 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   assert.deepEqual(confirmations, []);
   assert.deepEqual(calls, [{ name: "fork", args: { base_repo: DEMO_BASE_REPO } }]);
   assert.deepEqual(messages, []);
-  await frame.getByRole("button", { name: "Back to companies" }).click();
+  await frame.getByRole("button", { name: "Back to templates" }).click();
   assert.equal(await search.inputValue(), "bright dental");
 });
 
@@ -276,22 +280,22 @@ test("the gallery pack waits for a valid destination and displays the install re
     },
   });
   const { frame } = await openCard(t, fixture, "list_forkable", {});
-  const search = frame.getByRole("searchbox", { name: "Search playbooks and packs" });
+  const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
   await search.fill("new hire");
   await frame.getByRole("article", { name: "Team Onboarding" }).waitFor();
-  assert.equal(await frame.getByRole("article", { name: "GTM Pack" }).count(), 0);
-  await search.fill("outbound");
-  const gtm = frame.getByRole("article", { name: "GTM Pack" });
+  assert.equal(await frame.getByRole("article", { name: "Go-to-market" }).count(), 0);
+  await search.fill("gtm");
+  const gtm = frame.getByRole("article", { name: "Go-to-market" });
   await gtm.getByText("Install on a fork", { exact: true }).click();
   const destination = gtm.getByRole("textbox", { name: "Fork repository" });
-  const install = gtm.getByRole("button", { name: "Install GTM Pack" });
+  const install = gtm.getByRole("button", { name: "Install Go-to-market" });
   await destination.fill("invalid");
   await install.click();
   await frame.getByText("Enter a Structure fork as owner/repo.").waitFor();
   assert.deepEqual(installs, []);
   await destination.fill(forkRepo);
   await install.click();
-  await frame.getByText("28 base + 4 GTM = 32 playbook · 0 errors").waitFor();
+  await frame.getByText("28 from template + 4 from packs = 32 operating files · 0 errors").waitFor();
   assert.deepEqual(installs, [{ fork_repo: forkRepo, pack_id: "gtm-outbound" }]);
 });
 

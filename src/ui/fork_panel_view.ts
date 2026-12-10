@@ -15,7 +15,7 @@ import {
   type InstallPackInput,
 } from "../fork/types.ts";
 import { handleCardLinks } from "./card_links.ts";
-import { formatPackCounts, readPackResult } from "./pack_receipt.ts";
+import { countPackFiles, readPackResult } from "./pack_receipt.ts";
 
 const forkTitles = {
   preview: "Fork preview",
@@ -43,7 +43,6 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const packPanel = root.querySelector<HTMLElement>("#pack-panel")!;
   const packList = root.querySelector<HTMLElement>("#receipt-pack-options")!;
   const packTemplate = root.querySelector<HTMLTemplateElement>("#receipt-pack-option")!;
-  const packSummary = root.querySelector<HTMLParagraphElement>("#pack-summary")!;
   const packStatus = root.querySelector<HTMLParagraphElement>("#pack-status")!;
   const repoLink = root.querySelector<HTMLAnchorElement>("#fork-repo")!;
   const commitLink = root.querySelector<HTMLAnchorElement>("#fork-commit")!;
@@ -112,9 +111,12 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   function renderReceipt(receipt: ForkReceipt) {
     currentReceipt = receipt;
     const packsInstalled = receipt.pack_ids.length > 0;
-    forkTitle.textContent = `${receipt.client_name} fork receipt`;
+    forkTitle.textContent = receipt.client_name;
     playbookCount.textContent = String(receipt.playbook_count);
-    playbookNote.textContent = packsInstalled ? "Playbook files" : "Playbook files copied";
+    const packFiles = countPackFiles(receipt);
+    playbookNote.textContent = packFiles > 0 && packFiles <= receipt.playbook_count
+      ? `${receipt.playbook_count - packFiles} from template + ${packFiles} from packs`
+      : "Copied from the template";
     identityCount.textContent = String(receipt.identity_count);
     privateCount.textContent = String(receipt.skipped_private_count);
     const errors = receipt.check_errors;
@@ -123,7 +125,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     checkStatus.className = errors === 0 ? "badge verified" : "badge attention";
     const flagged = receipt.still_mentions_original.length;
     namesStatus.textContent = flagged === 0
-      ? "0 mentions of the original client found"
+      ? "No original client references found"
       : `${flagged} ${flagged === 1 ? "file mentions" : "files mention"} the original client`;
     namesStatus.className = flagged === 0 ? "badge verified" : "badge attention";
     repoLink.href = receipt.fork_url;
@@ -131,11 +133,6 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     commitLink.textContent = `View commit ${receipt.fork_commit_sha.slice(0, 7)}`;
 
     packPanel.hidden = !packsInstalled && errors !== 0;
-    packSummary.hidden = !packsInstalled;
-    if (packsInstalled) {
-      packSummary.textContent = formatPackCounts(receipt);
-      packSummary.className = errors === 0 ? "badge verified" : "badge attention";
-    }
     packStatus.textContent = "";
     syncPackButtons();
   }
@@ -225,7 +222,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     installingPack = pack.id;
     if (navigation) navigation.disabled = true;
     packStatus.className = "muted";
-    packStatus.textContent = `Installing ${pack.name} and checking the playbook…`;
+    packStatus.textContent = `Installing ${pack.name} and running Structure check…`;
     syncPackButtons();
 
     try {
@@ -263,7 +260,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     if (confirmation) {
       stagedAnswers = answers.data;
       forkTitle.textContent = "Review client details";
-      forkMessage.textContent = `Create a private GitHub repository for ${client_name} using the Bright Smile Dental playbook.`;
+      forkMessage.textContent = `Create a private GitHub repository for ${client_name} using the Bright Smile Dental template.`;
       previewDetails.hidden = true;
       confirmDetails.hidden = false;
       catalogPanel.hidden = true;
@@ -349,7 +346,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
         const name = document.createElement("strong");
         const counts = document.createElement("p");
         name.textContent = entry.name;
-        const bands = [`${entry.playbook_count} playbook`, `${entry.identity_count} identity`];
+        const bands = [`${entry.playbook_count} operating files`, `${entry.identity_count} identity files`];
         if (entry.private_count !== undefined) bands.push(`${entry.private_count} private`);
         counts.textContent = bands.join(" · ");
         item.append(name, counts);

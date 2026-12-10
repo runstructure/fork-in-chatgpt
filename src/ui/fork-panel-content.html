@@ -3,45 +3,35 @@
   <p id="fork-message" class="muted">Waiting for the fork result…</p>
 </header>
 <div id="fork-receipt" class="stack" hidden>
+  <div class="row fork-actions">
+    <a id="fork-repo" class="action primary" target="_blank" rel="noopener noreferrer">Open repository on GitHub</a>
+    <a id="fork-commit" class="commit-link" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+  <p id="link-status" class="error" role="status"></p>
+  <dl class="receipt-bands" aria-label="Fork file counts">
+    <div class="receipt-band playbook">
+      <dt>Operating files</dt>
+      <dd id="playbook-count" class="figure"></dd>
+      <dd id="playbook-note" class="band-note"></dd>
+    </div>
+    <div class="receipt-band identity">
+      <dt>Identity files</dt>
+      <dd id="identity-count" class="figure"></dd>
+      <dd class="band-note">Rewritten for this company</dd>
+    </div>
+    <div class="receipt-band private">
+      <dt>Private records</dt>
+      <dd id="private-count" class="figure"></dd>
+      <dd class="band-note">Excluded from the fork</dd>
+    </div>
+  </dl>
   <div class="row">
     <span id="check-status" class="badge"></span>
     <span id="names-status" class="badge"></span>
   </div>
-  <dl class="receipt-bands" aria-label="Fork file counts">
-    <div class="receipt-band playbook">
-      <dt>Came with you</dt>
-      <dd id="playbook-count" class="figure"></dd>
-      <dd id="playbook-note" class="band-note">Playbook files copied</dd>
-    </div>
-    <div class="receipt-band identity">
-      <dt>Yours to write</dt>
-      <dd id="identity-count" class="figure"></dd>
-      <dd class="band-note">Identity files rewritten</dd>
-    </div>
-    <div class="receipt-band private">
-      <dt>Stayed behind</dt>
-      <dd id="private-count" class="figure"></dd>
-      <dd class="band-note">Private records excluded</dd>
-    </div>
-  </dl>
-  <section class="stack fork-next" aria-labelledby="fork-next-title">
-    <div class="flow">
-      <h2 id="fork-next-title">Start using your playbook</h2>
-      <p class="muted">Open your company’s GitHub repository to see the identity files and routines.</p>
-    </div>
-    <div class="row">
-      <a id="fork-repo" class="action primary" target="_blank" rel="noopener noreferrer">Open playbook on GitHub</a>
-      <a id="fork-commit" target="_blank" rel="noopener noreferrer"></a>
-    </div>
-    <p id="link-status" class="error" role="status"></p>
-  </section>
-  <section id="pack-panel" class="stack" aria-labelledby="pack-title" hidden>
-    <div class="flow">
-      <h2 id="pack-title">Optional packs</h2>
-      <p class="muted">Add the workflows your team needs. You can install packs later.</p>
-    </div>
-    <div id="receipt-pack-options" class="stack"></div>
-    <p id="pack-summary" class="badge" role="status" hidden></p>
+  <section id="pack-panel" class="stack receipt-packs" aria-labelledby="pack-title" hidden>
+    <h2 id="pack-title">Optional workflow packs</h2>
+    <div id="receipt-pack-options"></div>
     <p id="pack-status" role="status"></p>
   </section>
   <template id="receipt-pack-option">

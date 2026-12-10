@@ -77,7 +77,7 @@ const catalog: ListForkableOutput = {
   entries: [
     {
       name: "Bright Smile Dental",
-      description: "Client intake, kickoff, and weekly update playbook.",
+      description: "Dental practice operations for client intake, kickoff, and weekly updates.",
       availability: "forkable",
       base_repo: DEMO_BASE_REPO,
       playbook_count: 28,
@@ -126,7 +126,7 @@ function listCatalog() {
   const text = catalog.entries.map((entry) => {
     if (entry.availability === "preview") return `${entry.name} (preview) · ${entry.description}`;
 
-    const counts = [`${entry.playbook_count} playbook files`, `${entry.identity_count} identity files`];
+    const counts = [`${entry.playbook_count} operating files`, `${entry.identity_count} identity files`];
     if (entry.private_count !== undefined) counts.push(`${entry.private_count} private records`);
     return [entry.name, ...counts].join(" · ");
   }).join("\n");
@@ -283,7 +283,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
 
       registerAppTool(server, "explore.open", {
         title: "Company Explore",
-        description: "Browse company playbooks and open a new client fork.",
+        description: "Browse company templates and open a new client fork.",
         inputSchema: exploreOpenInputSchema,
         outputSchema: exploreOpenOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -294,8 +294,8 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       }, listCatalog);
 
       registerAppTool(server, "list_forkable", {
-        title: "List forkable companies",
-        description: "Open Company Explore in chat and list available company playbooks with their playbook, identity, and private record counts.",
+        title: "List company templates",
+        description: "Open Company Explore in chat and list available company templates with their operating, identity, and private record counts.",
         inputSchema: listForkableInputSchema,
         outputSchema: listForkableOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -304,7 +304,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
 
       registerAppTool(server, "fork", {
         title: "Fork a company",
-        description: "Open the company form and create a new company from the selected playbook after approval.",
+        description: "Open the company form and create a new company from the selected template after approval.",
         inputSchema: forkInputSchema,
         outputSchema: forkOutputSchema,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -315,8 +315,8 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       const installPack = runtime.operations.installPack;
       if (installPack) {
         registerAppTool(server, "install_pack", {
-          title: "Install a playbook pack",
-          description: "Install the GTM Pack, Referral Partners, or Team Onboarding on the selected fork after the user approves installation.",
+          title: "Install a workflow pack",
+          description: "Install Go-to-market (GTM), Referral Partners, or Team Onboarding on the selected fork after the user approves installation.",
           inputSchema: installPackInputSchema,
           outputSchema: installPackOutputSchema,
           annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -331,14 +331,14 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
           } catch {
             return {
               isError: true,
-              content: [{ type: "text", text: "The pack could not be installed. Check access to the fork and whether its playbook already uses the pack’s file paths." }],
+              content: [{ type: "text", text: "The pack could not be installed. Check access to the fork and whether its files overlap with the pack." }],
             };
           }
         });
       }
 
       registerAppTool(server, "get_update", {
-        title: "Review upstream playbook update",
+        title: "Review upstream update",
         description: "Show the shareable upstream changes for a Structure fork and pin both revisions.",
         inputSchema: getUpdateInputSchema,
         outputSchema: getUpdateOutputSchema,
@@ -369,7 +369,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       });
 
       registerAppTool(server, "apply_update", {
-        title: "Apply approved playbook update",
+        title: "Apply approved upstream update",
         description: "Apply only the reviewed upstream changes at the exact base and fork revisions.",
         inputSchema: applyUpdateInputSchema,
         outputSchema: applyUpdateOutputSchema,
@@ -403,7 +403,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
 export function registerForkEvents(events: EventRegistry, runtime?: ForkRuntime): void {
   events.registerEvent({
     name: "base.updated",
-    description: "A shareable playbook update is available for a forked company.",
+    description: "An upstream update to operating files is available for a forked company.",
     deliveryModes: ["webhook"],
     inputSchema: z.toJSONSchema(baseUpdatedInputSchema),
     payloadSchema: z.toJSONSchema(baseUpdatedPayloadSchema),

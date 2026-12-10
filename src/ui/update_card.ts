@@ -43,7 +43,7 @@ const skippedFiles = document.querySelector<HTMLUListElement>("#skipped-files")!
 const linkStatus = document.querySelector<HTMLParagraphElement>("#link-status")!;
 
 const app = new App(
-  { name: "Structure Playbook Update", version: "0.1.0" },
+  { name: "Structure Upstream Update", version: "0.1.0" },
   { availableDisplayModes: ["inline", "fullscreen"] },
 );
 
@@ -103,8 +103,8 @@ function renderFile(file: GetUpdateOutput["changed_runs_files"][number]) {
 function renderReview(update: GetUpdateOutput, message = "") {
   forkRepo = update.fork_repo;
   reviewedUpdate = update;
-  title.textContent = update.up_to_date ? "Playbook up to date" : "Review playbook update";
-  status.textContent = message || (update.up_to_date ? "There are no new playbook changes to apply." : "");
+  title.textContent = update.up_to_date ? "Company fork up to date" : "Review upstream update";
+  status.textContent = message || (update.up_to_date ? "There are no new operating changes to apply." : "");
   updateSource.textContent = `From ${update.base_name} to ${update.fork_repo}`;
   excludedRecords.textContent = recordCount(update.skipped_private_count);
   reviewNotifications.hidden = update.forks_notified_count === 0;
@@ -193,13 +193,13 @@ app.ontoolresult = ({ structuredContent, isError }) => {
   if (result.success && !isError && (!forkRepo || result.data.fork_repo.toLowerCase() === forkRepo.toLowerCase())) {
     renderReview(result.data);
   } else {
-    showRefresh("Playbook update unavailable", "Couldn’t load the update diff. Run get_update again to review it.");
+    showRefresh("Upstream update unavailable", "Couldn’t load the update diff. Run get_update again to review it.");
   }
 };
 
 app.ontoolcancelled = () => {
   if (pendingAction || reviewedUpdate || !ledger.hidden) return;
-  showRefresh("Playbook update cancelled", "Review the diff when you’re ready.");
+  showRefresh("Upstream update cancelled", "Review the diff when you’re ready.");
 };
 
 applyButton.addEventListener("click", async () => {
@@ -212,7 +212,7 @@ applyButton.addEventListener("click", async () => {
   };
 
   pendingAction = "apply";
-  status.textContent = "Approval received. Updating the fork and checking the playbook…";
+  status.textContent = "Approval received. Updating the fork and running Structure check…";
   syncButtons();
 
   try {
@@ -234,7 +234,7 @@ applyButton.addEventListener("click", async () => {
         break;
       case "up_to_date":
         if (response.isError) throw new Error("Could not verify that the fork is up to date");
-        showRefresh("Playbook up to date", data.message);
+        showRefresh("Company fork up to date", data.message);
         break;
       case "blocked":
         showRefresh("Update blocked", data.message);
@@ -270,7 +270,7 @@ refreshButton.addEventListener("click", async () => {
     }
     renderReview(result.data);
   } catch {
-    showRefresh("Playbook update unavailable", "Couldn’t refresh the update diff. Try again.");
+    showRefresh("Upstream update unavailable", "Couldn’t refresh the update diff. Try again.");
   } finally {
     pendingAction = undefined;
     syncButtons();

@@ -185,7 +185,7 @@ export async function installPack(config: ServerConfig, input: InstallPackInput)
       return result;
     });
   } catch (error) {
-    if (error instanceof PackConflict) throw new Error(`${name} conflicts with existing playbook files.`);
+    if (error instanceof PackConflict) throw new Error(`${name} conflicts with existing operating files.`);
     throw new Error(`Could not install ${name}.`);
   }
 }

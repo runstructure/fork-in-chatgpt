@@ -11,15 +11,15 @@
       <main id="company-explore" class="surface">
         <header class="flow">
           <h1>Company Explore</h1>
-          <p class="muted">Fork a company’s playbook. Private client records stay behind.</p>
+          <p class="muted">Start from a company template with its identity, roles, and routines. Private records stay behind.</p>
         </header>
         <div class="flow explore-search">
-          <label for="explore-search">Search playbooks and packs</label>
+          <label for="explore-search">Search templates and packs</label>
           <input id="explore-search" type="search" placeholder="Try dental or outbound" autocomplete="off" aria-controls="explore-companies explore-packs">
         </div>
         <p id="gallery-status" class="muted" role="status">Loading companies…</p>
-        <section id="explore-companies" class="stack" aria-labelledby="playbooks-title" hidden>
-          <h2 id="playbooks-title">Company playbooks</h2>
+        <section id="explore-companies" class="stack" aria-labelledby="templates-title" hidden>
+          <h2 id="templates-title">Company templates</h2>
           <div id="gallery" class="explore-gallery"></div>
         </section>
         <section id="explore-packs" class="stack"></section>
@@ -28,7 +28,7 @@
       <section id="fork-panel" class="surface" aria-labelledby="fork-title" hidden>
         <div class="flow">
           <fieldset id="fork-navigation" class="row" aria-label="Fork navigation">
-            <button id="back-to-explore" class="action" type="button">Back to companies</button>
+            <button id="back-to-explore" class="action text-action" type="button">Back to templates</button>
             <button id="fork-in-chat" class="action" type="button" hidden>Open in new chat</button>
           </fieldset>
           <p id="fork-status" role="status"></p>
@@ -44,7 +44,7 @@
           <p class="company-description muted"></p>
         </div>
         <p class="row company-counts"></p>
-        <button class="action primary" type="button" hidden disabled>Fork</button>
+        <button class="action primary" type="button" hidden disabled>Use template</button>
       </article>
     </template>
     <!-- app-script -->

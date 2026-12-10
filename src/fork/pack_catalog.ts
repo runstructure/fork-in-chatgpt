@@ -10,10 +10,10 @@ export const packs: readonly {
 }[] = [
   {
     id: "gtm-outbound",
-    name: "GTM Pack",
+    name: "Go-to-market",
     description: "Plan outbound campaigns, develop messages, and review outreach before sending.",
     fileCount: 4,
-    search: "go to market go-to-market marketing outbound",
+    search: "gtm pack go to market go-to-market marketing outbound",
   },
   {
     id: "referral-partners",

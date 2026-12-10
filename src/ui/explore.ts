@@ -110,20 +110,20 @@ forkInChat.addEventListener("click", async () => {
 function renderCard(entry: ForkableEntry) {
   const repo = entry.availability === "forkable" && entry.base_repo === DEMO_BASE_REPO ? entry.base_repo : undefined;
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
-  card.querySelector(".company-availability")!.textContent = repo ? "Yours · Private Base" : "Example · Preview";
+  card.querySelector(".company-availability")!.textContent = repo ? "Forkable" : "Preview";
   card.querySelector("h3")!.textContent = entry.name;
   card.querySelector(".company-description")!.textContent = entry.description;
 
   const counts = card.querySelector<HTMLElement>(".company-counts")!;
   const bands = [
-    { label: "playbook", count: entry.playbook_count },
-    { label: "identity", count: entry.identity_count },
-    { label: "private", count: entry.private_count },
+    { style: "operating", label: "operating files", count: entry.playbook_count },
+    { style: "identity", label: "identity files", count: entry.identity_count },
+    { style: "private", label: "private records", count: entry.private_count },
   ];
-  for (const { label, count } of bands) {
+  for (const { style, label, count } of bands) {
     if (count === undefined || (entry.availability === "preview" && count === 0)) continue;
     const badge = document.createElement("span");
-    badge.className = `badge ${label}`;
+    badge.className = `badge ${style}`;
     badge.textContent = `${count} ${label}`;
     counts.append(badge);
   }
@@ -133,7 +133,7 @@ function renderCard(entry: ForkableEntry) {
     card.classList.add("featured");
     forkButton = card.querySelector("button")!;
     forkButton.hidden = false;
-    forkButton.setAttribute("aria-label", `Fork ${entry.name}`);
+    forkButton.setAttribute("aria-label", `Use ${entry.name} template`);
     forkButton.addEventListener("click", () => openFork(entry.name, repo));
   }
   return card;
@@ -153,7 +153,7 @@ function renderSearchResults() {
   gallery.replaceChildren(...visibleEntries.map(renderCard));
   companiesSection.hidden = visibleEntries.length === 0;
   searchStatus.textContent = terms.length && companiesSection.hidden && !packMatches
-    ? "No playbooks or packs match your search."
+    ? "No templates or packs match your search."
     : "";
   syncForkButton();
 }

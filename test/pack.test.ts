@@ -27,7 +27,7 @@ const expectedFiles = [
 ];
 const routine = (body: string) => `---\ntype: routine\n---\n\n# Routine\n\n${body}\n`;
 const packRequest = (fork_repo: string, pack_id: PackId = "gtm-outbound") => ({ fork_repo, pack_id });
-const installFailure = /^Error: Could not install GTM Pack\.$/;
+const installFailure = /^Error: Could not install Go-to-market\.$/;
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
@@ -170,7 +170,7 @@ test("pack installs are opt-in, additive, pinned, and safe to replay", async (t)
   await assert.rejects(installPack(config, packRequest(collision)), installFailure);
   assert.equal(requests.at(-1), `/repos/${collision}`);
   descriptions.set(collision, { description: creationDescription(config, collision, id), private: true });
-  const conflictFailure = /^Error: GTM Pack conflicts with existing playbook files\.$/;
+  const conflictFailure = /^Error: Go-to-market conflicts with existing operating files\.$/;
   await assert.rejects(installPack(config, packRequest(collision)), conflictFailure);
   assert.equal(tip(collision), collisionHead);
   await fs.unlink(path.join(collisionLocal, expectedFiles[0], "notes.md"));

@@ -92,15 +92,15 @@ export class ForkRuntime {
         status: "forked",
         client_name: receipt.client_name,
         message: creation.reused
-          ? `Opened the existing fork at ${receipt.fork_repo}.`
-          : `Created ${receipt.fork_repo} with ${receipt.playbook_count} playbook files and ${receipt.check_errors} check errors.`,
+          ? `Existing company repository · ${receipt.fork_repo}`
+          : `Created ${receipt.fork_repo} as a private GitHub repository.`,
         receipt,
       };
     } catch {
       console.error("[fork] company fork failed");
       return {
         status: "unavailable",
-        message: "The fork could not be created. Check GitHub access and the company playbook before retrying.",
+        message: "The fork could not be created. Check GitHub access and the company template before retrying.",
       };
     }
   }

@@ -23,34 +23,34 @@ authentication set to **None**.
 1. In desktop Work, open **⋯ → Company Explore**. If the launcher is missing,
    open the installed plugin and choose **Manage → Refresh tools**, then reopen
    the sidebar menu.
-2. Select **Fork** on Bright Smile Dental. If Work shows its native form,
+2. Select **Use template** on Bright Smile Dental. If Work shows its native form,
    choose **Continue** to bring the details into the card. Check the three
    fields and select **Review details**. Leave **Create fork** pending for a
    read-only install check.
 3. To verify the starter prompt, choose **Try now** and send “Show me the
-   company playbooks I can fork.” Bright Smile Dental is forkable and shows
-   28 playbook files, 5 identity files, and 6 private records. The other
-   companies are previews. **Search playbooks and packs** identifies the
+   company templates I can fork.” Bright Smile Dental is forkable and shows
+   28 operating files, 5 identity files, and 6 private records. The other
+   companies are previews. **Search templates and packs** identifies the
    current gallery. Use the starter prompt in a fresh Work chat if the desktop
    sidebar has kept an earlier gallery open.
-4. Search for **GTM Pack**, **Referral Partners**, or **Team Onboarding** to find
+4. Search for **Go-to-market**, **Referral Partners**, or **Team Onboarding** to find
    the corresponding pack. Choose **Install on a fork**, enter the destination
    repository, and select that pack’s install button when ready. On the fork
-   receipt, **Optional packs** shows what's installed and **Open playbook on
+   receipt, **Optional workflow packs** shows what's installed and **Open repository on
    GitHub** opens the destination repository.
 
 ## One-minute recording
 
 | Time | Show |
 | --- | --- |
-| 0:00–0:10 | Open Company Explore and point to Bright Smile Dental’s three file counts. Explain that we’re reusing a client's playbook while leaving its private records behind. |
+| 0:00–0:10 | Open Company Explore and point to Bright Smile Dental’s three file counts. Explain how a company template carries its operating files into a fork while leaving private records behind. |
 | 0:10–0:25 | Select **Review details** for Maple Vet, then **Create fork**. Show the three counts, the zero-error check, and the destination commit. |
 | 0:25–0:48 | After the rehearsal push, ask Structure to show the Maple Vet upstream diff. Show the weekly routine change, the excluded-record count, and both revisions before approving. |
 | 0:48–1:00 | Show the destination ledger with one routine applied and zero upstream record files added. Credit Codex for building and testing the fork card. |
 
 The Structure compiler, hosted MCP baseline tagged `pre-hackathon`, generic
 event plumbing, and synthetic fixtures predate the build window. We built the
-typed fork and update engine, ChatGPT app surfaces, GTM Pack, and filtered
+typed fork and update engine, ChatGPT app surfaces, optional workflow packs, and filtered
 upstream event integration during the hackathon. Describe the recorded upstream
 sync as on-demand.
 
@@ -74,7 +74,7 @@ sync as on-demand.
 ## Review an update on demand
 
 After the demo push, ask Structure in the Maple Vet Work chat to review the
-upstream playbook changes for `runstructure/maple-vet`. The review uses
+upstream changes for `runstructure/maple-vet`. The review uses
 `get_update` and shows the shareable diff, the count of excluded records, and
 both pinned commits. Review the card before clicking **Take the update**.
 Use the resulting ledger to verify the destination commit and zero upstream

@@ -1,19 +1,19 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "structure-fork",
-  "version": "0.3.0",
-  "description": "Fork company playbooks, add optional workflow packs, and review upstream updates in ChatGPT.",
+  "version": "0.3.1",
+  "description": "Fork company templates, add optional workflow packs, and review upstream updates in ChatGPT.",
   "author": { "name": "Structure" },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Structure",
-        "shortDescription": "Fork and sync playbooks",
-        "longDescription": "Create a client company from a reusable playbook. Add outbound, referral, or team onboarding workflows as needed, then review and approve upstream updates.",
+        "shortDescription": "Fork company templates",
+        "longDescription": "Create a client company from a template that includes identity, roles, and routines. Add outbound, referral, or team onboarding workflows as needed, then review and approve upstream updates.",
         "developerName": "Structure",
         "category": "Business & Operations",
         "capabilities": ["Interactive", "Read", "Write"],
-        "defaultPrompt": "Show me the company playbooks I can fork.",
+        "defaultPrompt": "Show me the company templates I can fork.",
         "logo": "./assets/icon.svg",
         "composerIcon": "./assets/icon.svg"
       }

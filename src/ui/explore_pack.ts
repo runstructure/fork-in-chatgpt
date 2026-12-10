@@ -38,7 +38,7 @@ function createPackCard(pack: (typeof packs)[number]) {
   title.id = `explore-pack-${pack.id}`;
   title.textContent = pack.name;
   article.setAttribute("aria-labelledby", title.id);
-  article.querySelector(".explore-pack-title .badge")!.textContent = `${pack.fileCount} playbook files`;
+  article.querySelector(".explore-pack-title .badge")!.textContent = `${pack.fileCount} files`;
   article.querySelector(".muted")!.textContent = pack.description;
 
   const form = article.querySelector<HTMLFormElement>("form")!;
@@ -65,7 +65,7 @@ function createPackCard(pack: (typeof packs)[number]) {
 export function mountExplorePack(app: App, root: HTMLElement) {
   root.setAttribute("aria-labelledby", "explore-pack-heading");
   root.innerHTML = `
-    <h2 id="explore-pack-heading">Packs</h2>
+    <h2 id="explore-pack-heading">Optional workflow packs</h2>
     <div class="explore-pack-grid"></div>`;
   const cards = packs.map(createPackCard);
   root.querySelector(".explore-pack-grid")!.append(...cards.map(({ article }) => article));
@@ -99,7 +99,7 @@ export function mountExplorePack(app: App, root: HTMLElement) {
       repoField.disabled = true;
       syncInstallButtons();
       status.className = "explore-pack-status muted";
-      status.textContent = `Installing on ${input.data.fork_repo} and checking the playbook…`;
+      status.textContent = `Installing on ${input.data.fork_repo} and running Structure check…`;
 
       try {
         const result = await app.callServerTool({ name: "install_pack", arguments: input.data });
@@ -115,7 +115,7 @@ export function mountExplorePack(app: App, root: HTMLElement) {
         receipt.hidden = false;
       } catch {
         status.className = "explore-pack-status error";
-        status.textContent = `Couldn’t install ${pack.name}. Check the fork repository and its existing playbook files.`;
+        status.textContent = `Couldn’t install ${pack.name}. Check access to the repository and its existing files.`;
       } finally {
         installingPack = undefined;
         repoField.disabled = false;
