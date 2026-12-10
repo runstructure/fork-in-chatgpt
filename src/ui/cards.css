@@ -11,8 +11,16 @@
   --accent-dark: #bb2033;
   --blue: #225f91;
   --rule: #3d9be3;
-  --glass-field: #eaf1f5;
-  --glass-pane: rgb(255 255 255 / 76%);
+  /* Two bands of reflected light follow the angle of the Structure mark. */
+  --glass-reflection: linear-gradient(133deg,
+    transparent 38%, rgb(255 255 255 / 22%) 46%, rgb(255 255 255 / 82%) 57%,
+    rgb(255 255 255 / 14%) 57.5%, rgb(255 255 255 / 8%) 60%,
+    rgb(255 255 255 / 65%) 60.5%, transparent 66%);
+  --glass-field:
+    linear-gradient(to top, #f8fdff 2px, transparent 2px),
+    var(--glass-reflection),
+    linear-gradient(174deg, #f2f7fa 0%, #e2edf3 47%, #ccdee8 100%);
+  --glass-pane: linear-gradient(174deg, #fff, #f0f5f8);
   --sans: Inter, system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
@@ -115,9 +123,11 @@ body { margin: 0; padding: 0; background: transparent; }
   border-color: var(--accent-dark);
   border-radius: 4px;
   color: white;
-  background: var(--accent);
+  background-color: var(--accent);
+  background-image: linear-gradient(to bottom, transparent, rgb(115 8 27 / 16%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 36%);
 }
-.surface .action.primary:hover { background: var(--accent-dark); }
+.surface .action.primary:hover { background-color: var(--accent-dark); }
 .surface .action:disabled { opacity: .6; cursor: default; }
 .action.text-action { padding-inline: 0; border-color: transparent; background: transparent; color: var(--ink); }
 .action.text-action:hover { color: var(--blue); text-decoration: underline; }

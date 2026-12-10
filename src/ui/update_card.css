@@ -33,7 +33,11 @@
 @keyframes apply-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { #apply-spinner { animation: none; } }
 #update-status:not(:empty) { padding-block: 7px; border-bottom: 1px solid var(--line); }
-.ledger-result { padding: 16px; color: var(--paper); background: var(--ink); }
+.ledger-result {
+  padding: 16px;
+  color: var(--paper);
+  background: linear-gradient(133deg, var(--ink) 38%, #264358 57%, #1c3349 57.5%, #14243a 68%);
+}
 .ledger-result .eyebrow, .ledger-result .badge { color: #e1edf7; }
 .ledger-result a { justify-self: start; color: var(--paper); font: 500 clamp(21px, 3cqi, 30px)/1.2 var(--sans); }
 .ledger-result .attention { color: #ffd9c9; }
