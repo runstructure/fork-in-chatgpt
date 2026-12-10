@@ -1,0 +1,5 @@
+type: role
+name: duty-manager
+description: "Own cross-channel availability, shift coverage, room holds and guest recovery."
+about: "Own cross-channel availability, shift coverage, room holds and guest recovery."
+version: "1.0.0"

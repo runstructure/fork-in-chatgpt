@@ -7,7 +7,7 @@ const ROOT_FRAMEWORK = new Set(["structure.yml", "manifest.yml", "SKILL.md", ".g
 const ROOT_GENERATED = new Set(["AGENTS.md", "CLAUDE.md", ".cursorrules"]);
 const PART_NAME = "[a-z0-9][a-z0-9_-]*";
 const SKILL_PATH = new RegExp(`^skills/${PART_NAME}/SKILL\\.md$`);
-const PART_MANIFEST = new RegExp(`^(departments|roles|skills|routines)/${PART_NAME}/manifest\\.yml$`);
+const PART_MANIFEST = new RegExp(`^(departments|roles|skills|routines)/(${PART_NAME})/manifest\\.yml$`);
 const GENERATED_SKILL = new RegExp(`^\\.agents/skills/${PART_NAME}/SKILL\\.md$`);
 const HOOK_PATH = /^\.githooks\/[a-z][a-z0-9-]*$/;
 const PRIVATE_SEGMENT = /^(?:records?|private|secrets?|memory)$/i;
@@ -114,6 +114,10 @@ export function classifyFile(file: string, text: string, mode = "100644"): FileB
           ? "runs" : "private";
       }
       return "runs";
+    }
+    const part = PART_MANIFEST.exec(file);
+    if (part) {
+      return type === part[1].slice(0, -1) && metadata.get("name") === part[2] && rung === undefined ? "runs" : "private";
     }
     if (typeof type !== "string" || !RUNS_TYPES.has(type) || (!framework && !file.endsWith(".md"))) return "private";
     return rung === "identity" ? "identity" : "runs";

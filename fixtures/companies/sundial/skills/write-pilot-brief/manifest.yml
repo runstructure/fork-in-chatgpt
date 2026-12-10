@@ -1,0 +1,4 @@
+type: skill
+name: write-pilot-brief
+about: "Draft a one-warehouse pilot brief from qualified discovery notes."
+version: "1.0.0"

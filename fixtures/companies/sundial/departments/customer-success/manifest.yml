@@ -1,0 +1,6 @@
+type: department
+name: customer-success
+description: "Get each warehouse to its first verified reconciliation and keep adoption risks visible to the customer champion."
+about: "Get each warehouse to its first verified reconciliation and keep adoption risks visible to the customer champion."
+version: "1.0.0"
+lifecycle: [onboarding, live, renewal]

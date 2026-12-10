@@ -1,0 +1,4 @@
+type: skill
+name: build-order-replay
+about: "Create an order-import replay with expected reconciliation totals."
+version: "1.0.0"

@@ -1,0 +1,6 @@
+type: department
+name: client-development
+description: "Accept work with a reachable sponsor, a decision date, and a scope the team can staff."
+about: "Accept work with a reachable sponsor, a decision date, and a scope the team can staff."
+version: "1.0.0"
+lifecycle: [inquiry, qualified, contracted]

@@ -1,0 +1,5 @@
+type: role
+name: success-lead
+description: "Own kickoff through first verified reconciliation, adoption and renewal readiness."
+about: "Own kickoff through first verified reconciliation, adoption and renewal readiness."
+version: "1.0.0"

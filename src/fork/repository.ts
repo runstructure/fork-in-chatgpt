@@ -3,12 +3,10 @@ import path from "node:path";
 import type { ServerConfig } from "../config.ts";
 import { githubApi, normalizeRepo, runGit } from "../github.ts";
 import { runStructureCheck, runStructureCompile } from "../structure_cli.ts";
-import { DEMO_BASE_REPO } from "./bases.ts";
+import { findForkBase, isForkBaseRepo, type ForkBase } from "./bases.ts";
 import { isRegularMode, isUsableText, safeRepoPath } from "./classify.ts";
 
 export const DEMO_ORG = "runstructure";
-export const DEMO_BASE_NAME = "Bright Smile Dental";
-export const DEMO_SEED_TAG = "seed-v1";
 export const LEGACY_DEMO_FORK = "runstructure/oak-ridge-physio";
 export const SHA_RE = /^[a-f0-9]{40}$/;
 
@@ -19,14 +17,15 @@ export interface TreeEntry {
 
 export type Tree = Map<string, TreeEntry>;
 
-export function demoBase(repo: string): typeof DEMO_BASE_REPO {
-  if (normalizeRepo(repo).toLowerCase() !== DEMO_BASE_REPO) throw new Error("Unavailable demo base.");
-  return DEMO_BASE_REPO;
+export function trustedBase(repo: string): ForkBase {
+  const base = findForkBase(normalizeRepo(repo));
+  if (!base) throw new Error("Unavailable fork base.");
+  return base;
 }
 
 export function demoFork(repo: string): string {
   const slug = repo.toLowerCase();
-  if (!/^runstructure\/[a-z0-9][a-z0-9-]{0,99}$/.test(slug) || slug === DEMO_BASE_REPO) {
+  if (!/^runstructure\/[a-z0-9][a-z0-9-]{0,99}$/.test(slug) || isForkBaseRepo(slug)) {
     throw new Error("Unavailable demo fork.");
   }
   return slug;

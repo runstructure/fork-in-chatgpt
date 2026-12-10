@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEMO_BASE_REPO } from "./bases.ts";
+import { DEMO_BASE_REPO, forkBaseRepos, SEED_TAG, type ForkBase } from "./bases.ts";
 import { packIds } from "./pack_catalog.ts";
 
 const repoSlug = z.string().regex(/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i);
@@ -8,15 +8,32 @@ const sha = z.string().regex(/^[a-f\d]{40}$/);
 const filePaths = z.array(z.string());
 const githubUrl = z.url({ protocol: /^https$/, hostname: /^github\.com$/ });
 
-export const forkableEntrySchema = z.strictObject({
+export const forkBaseRepoSchema = z.enum(forkBaseRepos);
+export const forkBaseReferenceSchema = z.strictObject({
+  base_repo: forkBaseRepoSchema,
+  base_name: z.string(),
+  seed_tag: z.literal(SEED_TAG),
+  seed_sha: sha,
+});
+export type ForkBaseReference = z.infer<typeof forkBaseReferenceSchema>;
+
+const catalogFields = {
   name: z.string(),
   description: z.string(),
-  availability: z.enum(["forkable", "preview"]),
-  base_repo: repoSlug.optional(),
   playbook_count: count,
   identity_count: count,
-  private_count: count.optional(),
-});
+};
+export const forkableEntrySchema = z.discriminatedUnion("availability", [
+  z.strictObject({
+    ...catalogFields,
+    availability: z.literal("forkable"),
+    base_repo: forkBaseRepoSchema,
+    seed_tag: z.literal(SEED_TAG),
+    seed_sha: sha,
+    private_count: count,
+  }),
+  z.strictObject({ ...catalogFields, availability: z.literal("preview") }),
+]);
 
 export const listForkableInputSchema = z.strictObject({});
 export const listForkableOutputSchema = z.strictObject({
@@ -38,12 +55,36 @@ export const forkAnswerDefaults = {
   about: "A two-vet clinic for dogs and cats in Portland.",
 } satisfies z.input<typeof forkAnswersSchema>;
 
+const sampleAnswers: Record<ForkBase["repo"], ForkAnswers> = {
+  [DEMO_BASE_REPO]: forkAnswerDefaults,
+  "runstructure/sundial": {
+    client_name: "Clearspan Software",
+    owner_and_voice: "Inez Bell · Direct and practical",
+    about: "Software that helps regional distributors resolve order exceptions across warehouses.",
+  },
+  "runstructure/alder-advisory": {
+    client_name: "Bracken Advisory",
+    owner_and_voice: "Theo Reed · Plainspoken and evidence-led",
+    about: "A boutique consultancy helping operations teams decide how to improve capacity and delivery.",
+  },
+  "runstructure/tideglass-hospitality": {
+    client_name: "Lantern Cove Inn",
+    owner_and_voice: "Nell Finch · Warm and practical",
+    about: "A small waterfront inn offering short stays with easy arrivals and a staffed front desk.",
+  },
+};
+
+export function forkDefaultsForBase(repo: ForkBase["repo"]): ForkAnswers {
+  return sampleAnswers[repo];
+}
+
 export const packIdSchema = z.enum(packIds);
 
 export const forkReceiptSchema = z.strictObject({
   base_repo: repoSlug,
   base_name: z.string(),
   base_sha: sha,
+  seed_sha: sha.optional(),
   fork_repo: repoSlug,
   fork_url: githubUrl,
   fork_commit_sha: sha,
@@ -60,6 +101,7 @@ export const forkOutputSchema = z.strictObject({
   status: z.enum(["preview", "cancelled", "unavailable", "forked"]),
   message: z.string(),
   client_name: z.string().optional(),
+  base: forkBaseReferenceSchema.optional(),
   receipt: forkReceiptSchema.optional(),
 });
 
@@ -87,7 +129,7 @@ const baseChangeSchema = z.strictObject({
 });
 
 export const baseUpdatedInputSchema = z.strictObject({
-  base_repo: z.literal(DEMO_BASE_REPO),
+  base_repo: forkBaseRepoSchema,
   fork_repo: repoSlug,
 });
 export const baseUpdatedPayloadSchema = baseChangeSchema.extend({

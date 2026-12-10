@@ -1,0 +1,26 @@
+version: 1
+name: "Sundial"
+maintainer: owner
+schema:
+  min-app: 8
+gating:
+  company/: founder
+  departments/*/mission.md: founder
+  skills/: owner
+  memory/: open
+departments:
+  - name: commercial
+    lifecycle: [intake, qualified, committed]
+  - name: product
+    lifecycle: [discovery, shaped, shipped]
+  - name: engineering
+    lifecycle: [ready, rollout, verified]
+  - name: customer-success
+    lifecycle: [onboarding, live, renewal]
+defaults:
+  runner: codex-cli
+framework-routines:
+  - name: hello
+    description: Summarize the company and its canon
+    engine: built-in
+    command: hello

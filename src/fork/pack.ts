@@ -2,18 +2,19 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import type { ServerConfig } from "../config.ts";
 import { runStructureCheck } from "../structure_cli.ts";
+import type { ForkBase } from "./bases.ts";
 import {
   classifyFile, isAlwaysPrivate, isGeneratedPath, isHookPath, isRegularMode, referencesPrivatePath, safeRepoPath,
 } from "./classify.ts";
-import { mentionsOriginal } from "./identity.ts";
+import { originalNamePattern } from "./identity.ts";
 import {
   MANIFEST_PATH, manifestClientName, manifestText, parseManifest, readForkRevision, type ForkRevision,
 } from "./manifest.ts";
 import { optionalPackDocuments } from "./optional_pack_documents.ts";
 import { packs, type PackId } from "./pack_catalog.ts";
 import {
-  commitAll, compileAndCheck, DEMO_BASE_NAME, fetchSnapshot, git, initGit, pushWithLease,
-  readGitText, readGitTree, repoInfo, sameEntry, withWorkspace, writeText, type Tree,
+  commitAll, compileAndCheck, fetchSnapshot, git, initGit, pushWithLease,
+  readGitText, readGitTree, repoInfo, sameEntry, trustedBase, withWorkspace, writeText, type Tree,
 } from "./repository.ts";
 import {
   forkReceiptSchema, installPackInputSchema, installPackOutputSchema, type ForkReceipt, type InstallPackInput, type InstallPackOutput,
@@ -58,15 +59,16 @@ async function checkoutFork(config: ServerConfig, dir: string, fork: ForkRevisio
   return tree;
 }
 
-async function scanMentions(dir: string, tree: Tree): Promise<string[]> {
+async function scanMentions(dir: string, tree: Tree, base: ForkBase): Promise<string[]> {
   const privatePaths = new Set<string>();
   const mentions = new Map<string, string>();
+  const originalName = originalNamePattern(base);
   for (const [file, entry] of tree) {
     if (file === MANIFEST_PATH || isGenerated(file)) continue;
     const text = isAlwaysPrivate(file) ? null : await readGitText(dir, entry);
     const band = text === null ? "private" : classifyFile(file, text, entry.mode);
     if (band === "private") privatePaths.add(file);
-    if (band === "runs" && text !== null && (mentionsOriginal(file) || mentionsOriginal(text))) {
+    if (band === "runs" && text !== null && (originalName.test(file) || originalName.test(text))) {
       mentions.set(file, text);
     }
   }
@@ -76,12 +78,14 @@ async function scanMentions(dir: string, tree: Tree): Promise<string[]> {
 
 async function receipt(dir: string, fork: ForkRevision, checkErrors: number): Promise<ForkReceipt> {
   const { manifest } = fork;
+  const base = trustedBase(manifest.base_repo);
   return forkReceiptSchema.parse({
-    base_repo: manifest.base_repo, base_name: DEMO_BASE_NAME, base_sha: manifest.base_commit,
+    base_repo: base.repo, base_name: base.name, base_sha: manifest.base_commit,
+    seed_sha: ("seed_commit" in manifest ? manifest.seed_commit : undefined) ?? base.seedSha,
     fork_repo: fork.repo, fork_url: `https://github.com/${fork.repo}`, fork_commit_sha: fork.sha,
     client_name: manifestClientName(manifest), playbook_count: manifest.bands.runs,
     identity_count: manifest.bands.identity, skipped_private_count: manifest.bands.excluded_private,
-    still_mentions_original: await scanMentions(dir, fork.tree), check_errors: checkErrors,
+    still_mentions_original: await scanMentions(dir, fork.tree, base), check_errors: checkErrors,
     pack_ids: manifest.pack_ids ?? [],
   });
 }

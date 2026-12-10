@@ -1,0 +1,5 @@
+type: role
+name: room-attendant
+description: "Service rooms, check the turnover sequence and record defects before releasing work to the Housekeeping Lead."
+about: "Service rooms, check the turnover sequence and record defects before releasing work to the Housekeeping Lead."
+version: "1.0.0"

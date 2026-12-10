@@ -1,0 +1,6 @@
+type: department
+name: inn-operations
+description: "Keep the small inn staffed and the inventory accurate across channels."
+about: "Keep the small inn staffed and the inventory accurate across channels."
+version: "1.0.0"
+lifecycle: [open, review, closed]

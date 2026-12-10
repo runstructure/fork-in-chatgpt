@@ -1,0 +1,6 @@
+type: department
+name: commercial
+description: "Qualify buyers against the supported order workflow and hand off commitments the product can actually keep."
+about: "Qualify buyers against the supported order workflow and hand off commitments the product can actually keep."
+version: "1.0.0"
+lifecycle: [intake, qualified, committed]

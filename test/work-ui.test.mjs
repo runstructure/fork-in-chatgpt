@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { loadConfig } from "../dist/config.js";
-import { DEMO_BASE_REPO } from "../dist/fork/bases.js";
-import { forkAnswerDefaults } from "../dist/fork/types.js";
+import { DEMO_BASE_REPO, DEMO_BASE_SEED_SHA, forkBases } from "../dist/fork/bases.js";
+import { forkAnswerDefaults, forkDefaultsForBase } from "../dist/fork/types.js";
 import { createHostedMcpApp } from "../dist/server.js";
 
 const origin = "https://structure-work-fixture.invalid";
@@ -29,7 +29,7 @@ const source = {
   other_forks_notified: [],
 };
 const receipt = {
-  base_repo: DEMO_BASE_REPO, base_name: source.base_name, base_sha: baseSha,
+  base_repo: DEMO_BASE_REPO, base_name: source.base_name, base_sha: baseSha, seed_sha: DEMO_BASE_SEED_SHA,
   fork_repo: forkRepo, fork_url: `https://github.com/${forkRepo}`, fork_commit_sha: forkSha,
   client_name: forkAnswerDefaults.client_name, playbook_count: 28, identity_count: 5,
   skipped_private_count: 6, still_mentions_original: [], check_errors: 0, pack_ids: [],
@@ -260,6 +260,44 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   assert.deepEqual(messages, []);
   await frame.getByRole("button", { name: "Back to templates" }).click();
   assert.equal(await search.inputValue(), "bright dental");
+});
+
+test("each new gallery card keeps its selected seed through review and creation", async (t) => {
+  const writes = [];
+  const fixture = await startFixture(t, {
+    async createFork(_config, repo, answers, seed) {
+      writes.push({ repo, seed, answers });
+      const base = forkBases.find((entry) => entry.repo === repo);
+      assert.ok(base);
+      return { reused: false, receipt: {
+        ...receipt, base_repo: repo, base_name: base.name, base_sha: seed, seed_sha: seed,
+        client_name: answers.client_name, playbook_count: base.counts.playbook_count,
+        identity_count: base.counts.identity_count, skipped_private_count: base.counts.private_count,
+      } };
+    },
+  });
+  const { frame, calls, confirmations } = await openCard(t, fixture, "explore.open", {});
+  const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
+  const bases = forkBases.slice(1);
+  for (const [index, base] of bases.entries()) {
+    const answers = forkDefaultsForBase(base.repo);
+    await search.fill(base.name);
+    const button = frame.getByRole("button", { name: `Use ${base.name} template` });
+    await button.click();
+    await checkClientFields(frame, answers);
+    await frame.getByRole("button", { name: "Review details", exact: true }).click();
+    await frame.getByText(new RegExp(`${base.name}.*${base.seedSha.slice(0, 7)}`)).waitFor();
+    assert.equal(writes.length, index);
+    assert.equal(confirmations.length, index);
+    await frame.getByRole("button", { name: "Create fork" }).click();
+    await frame.getByRole("heading", { name: answers.client_name }).waitFor();
+    assert.equal(await frame.locator("#playbook-count").textContent(), String(base.counts.playbook_count));
+    assert.deepEqual(writes[index], { repo: base.repo, seed: base.seedSha, answers });
+    assert.equal(confirmations[index].intent, "create-fork");
+    await frame.getByRole("button", { name: "Back to templates" }).click();
+    assert.equal(await button.evaluate((element) => element.ownerDocument.activeElement === element), true);
+  }
+  assert.deepEqual(calls, bases.map((base) => ({ name: "fork", args: { base_repo: base.repo } })));
 });
 
 test("the gallery pack waits for a valid destination and displays the install receipt", async (t) => {

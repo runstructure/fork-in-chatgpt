@@ -1,0 +1,4 @@
+type: skill
+name: write-duty-handoff
+about: "Draft an ordered handoff for the incoming duty manager."
+version: "1.0.0"

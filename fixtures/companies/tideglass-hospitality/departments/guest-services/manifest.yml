@@ -1,0 +1,6 @@
+type: department
+name: guest-services
+description: "Own the booking promise and the guest\u2019s arrival through departure."
+about: "Own the booking promise and the guest\u2019s arrival through departure."
+version: "1.0.0"
+lifecycle: [inquiry, booked, arriving, in-house]

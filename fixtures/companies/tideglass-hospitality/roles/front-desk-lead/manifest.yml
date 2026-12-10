@@ -1,0 +1,5 @@
+type: role
+name: front-desk-lead
+description: "Own booking verification, room assignment, guest messaging, and arrival readiness."
+about: "Own booking verification, room assignment, guest messaging, and arrival readiness."
+version: "1.0.0"

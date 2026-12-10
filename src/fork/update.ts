@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { ServerConfig } from "../config.ts";
-import { DEMO_BASE_REPO } from "./bases.ts";
 import { isRegularMode, prose, safeRepoPath } from "./classify.ts";
 import { filterBaseChanges, type ShareableChange } from "./github_compare.ts";
 import { resetStructureName } from "./identity.ts";
@@ -10,8 +9,8 @@ import {
   manifestClientName, manifestText, MANIFEST_PATH, parseManifest, readForkRevision, type ForkRevision,
 } from "./manifest.ts";
 import {
-  branchHead, commitAll, compileAndCheck, DEMO_BASE_NAME, demoFork, fetchSnapshot, git, initGit, pushWithLease,
-  repoInfo, sameEntry, withWorkspace, writeText, type Tree,
+  branchHead, commitAll, compileAndCheck, demoFork, fetchSnapshot, git, initGit, pushWithLease,
+  repoInfo, sameEntry, trustedBase, withWorkspace, writeText, type Tree,
 } from "./repository.ts";
 import { applyUpdateInputSchema, type ApplyUpdateInput, type ApplyUpdateOutput, type GetUpdateOutput } from "./types.ts";
 
@@ -91,13 +90,12 @@ function matchesLocal(change: ShareableChange, tree: Tree): boolean {
 }
 
 async function readPlan(config: ServerConfig, repo: string, notifications?: Notifications): Promise<UpdatePlan> {
-  const [fork, base] = await Promise.all([
-    readForkRevision(config, repo),
-    repoInfo(config, DEMO_BASE_REPO),
-  ]);
-  const baseSha = await branchHead(config, DEMO_BASE_REPO, base.default_branch);
+  const fork = await readForkRevision(config, repo);
+  const base = trustedBase(fork.manifest.base_repo);
+  const info = await repoInfo(config, base.repo);
+  const baseSha = await branchHead(config, base.repo, info.default_branch);
   if (!baseSha) throw new Error("Unavailable upstream head.");
-  const { summary, changes } = await filterBaseChanges(config, DEMO_BASE_REPO, fork.manifest.base_commit, baseSha);
+  const { summary, changes } = await filterBaseChanges(config, base.repo, fork.manifest.base_commit, baseSha);
   const applicable: ShareableChange[] = [];
   const changed = changes.map((raw): GetUpdateOutput["changed_runs_files"][number] => {
     const file = preserveClientName(raw, manifestClientName(fork.manifest));
@@ -117,8 +115,8 @@ async function readPlan(config: ServerConfig, repo: string, notifications?: Noti
     update: {
       ...summary,
       ...notificationSummary(fork.repo, notifications),
-      base_repo: DEMO_BASE_REPO,
-      base_name: DEMO_BASE_NAME,
+      base_repo: base.repo,
+      base_name: base.name,
       base_sha: baseSha,
       fork_repo: fork.repo,
       fork_sha: fork.sha,
@@ -188,12 +186,12 @@ export async function applyUpdate(
       const commit = await commitAll(dir, "Apply upstream Structure playbook update");
 
       const [baseInfo, forkInfo] = await Promise.all([
-        repoInfo(config, DEMO_BASE_REPO),
+        repoInfo(config, update.base_repo),
         repoInfo(config, fork.repo),
       ]);
       parseManifest(config, fork.repo, forkInfo, manifestText(fork.manifest));
       const [baseHead, forkHead] = await Promise.all([
-        branchHead(config, DEMO_BASE_REPO, baseInfo.default_branch),
+        branchHead(config, update.base_repo, baseInfo.default_branch),
         branchHead(config, fork.repo, forkInfo.default_branch),
       ]);
       const refresh = async () => currentResult(await readPlan(config, repo, notifications), request);

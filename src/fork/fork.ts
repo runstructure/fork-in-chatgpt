@@ -1,14 +1,15 @@
 import path from "node:path";
 import type { ServerConfig } from "../config.ts";
+import { DEMO_BASE_REPO, SEED_TAG, isForkBaseRepo } from "./bases.ts";
 import {
   classifyFile, isAlwaysPrivate, isGeneratedPath, isHookPath, isRegularMode, referencesPrivatePath,
 } from "./classify.ts";
-import { IDENTITY_FILES, mentionsOriginal, newIdentity, resetStructureName } from "./identity.ts";
-import { creationDescription, creationId, manifestText, MANIFEST_PATH, readForkRevision, resolveSeed } from "./manifest.ts";
+import { IDENTITY_FILES, originalNamePattern, newIdentity, resetStructureName } from "./identity.ts";
+import { creationDescription, creationId, manifestText, MANIFEST_PATH, readForkRevision } from "./manifest.ts";
 import { readInstalledPackReceipt } from "./pack.ts";
 import {
-  api, apiStatus, branchHead, checkedBranch, commitAll, compileAndCheck, DEMO_BASE_NAME, DEMO_ORG, DEMO_SEED_TAG, demoBase,
-  fetchSnapshot, initGit, LEGACY_DEMO_FORK, pushWithLease, readGitText, readGitTree, repoInfo, withWorkspace, writeText,
+  api, apiStatus, branchHead, checkedBranch, checkedSha, commitAll, compileAndCheck, DEMO_ORG,
+  fetchSnapshot, initGit, LEGACY_DEMO_FORK, pushWithLease, readGitText, readGitTree, repoInfo, trustedBase, withWorkspace, writeText,
   type RepoInfo,
 } from "./repository.ts";
 import { forkAnswersSchema, type ForkAnswers, type ForkReceipt } from "./types.ts";
@@ -36,29 +37,33 @@ async function locateRepo(config: ServerConfig, repo: string): Promise<RepoInfo 
   }
 }
 
-export async function createFork(config: ServerConfig, baseRepo: string, input: ForkAnswers): Promise<ForkCreation> {
+export async function createFork(config: ServerConfig, baseRepo: string, input: ForkAnswers, selectedSeed?: string): Promise<ForkCreation> {
   try {
-    const base = demoBase(baseRepo);
+    const base = trustedBase(baseRepo);
+    const seed = checkedSha(selectedSeed ?? base.seedSha);
     const { client_name, owner_and_voice, about } = forkAnswersSchema.parse(input);
     if (!config.githubToken || /[\p{C}]/u.test(client_name) || /\0/.test(owner_and_voice + about)) {
       throw new Error("Invalid fork request.");
     }
-    const id = creationId(config, [base, client_name, owner_and_voice, about]);
-    const seed = await resolveSeed(config);
+    const legacyBase = base.repo === DEMO_BASE_REPO;
+    if (!legacyBase && seed !== base.seedSha) throw new Error("Unexpected seed.");
+    const revision = legacyBase ? [base.repo] : [base.repo, seed];
+    const id = creationId(config, [...revision, client_name, owner_and_voice, about]);
     return await withWorkspace(config, async (workspace) => {
       const source = path.join(workspace, "source");
       const destination = path.join(workspace, "destination");
       await Promise.all([initGit(source), initGit(destination)]);
-      if (await fetchSnapshot(config, source, base, seed) !== seed) throw new Error("Unexpected seed.");
+      if (await fetchSnapshot(config, source, base.repo, seed) !== seed) throw new Error("Unexpected seed.");
 
       const tree = await readGitTree(source, seed);
       const bands = { runs: 0, identity: 0, excluded_private: 0 };
       const forkedAt = new Date().toISOString();
-      const identity = newIdentity({ client_name, owner_and_voice, about }, forkedAt.slice(0, 10));
+      const identity = newIdentity({ client_name, owner_and_voice, about }, forkedAt.slice(0, 10), legacyBase ? "Practice Owner" : "Company Owner");
       const resetPaths = new Set<string>();
       const privatePaths = new Set<string>();
       const playbook: { file: string; content: string; mode: string }[] = [];
       const still_mentions_original: string[] = [];
+      const originalName = originalNamePattern(base);
       for (const [file, entry] of tree) {
         if (!isRegularMode(entry.mode) || isAlwaysPrivate(file)) {
           privatePaths.add(file);
@@ -89,7 +94,7 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
           continue;
         }
         if (!isHookPath(file)) bands.runs++;
-        if (mentionsOriginal(content) || mentionsOriginal(file)) still_mentions_original.push(file);
+        if (originalName.test(content) || originalName.test(file)) still_mentions_original.push(file);
         await writeText(destination, file, content, mode);
       }
 
@@ -97,13 +102,13 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
       for (let attempt = 1; attempt <= MAX_NAME_ATTEMPTS; attempt++) {
         const name = attempt === 1 ? rootName : `${rootName}-${attempt}`;
         const repo = `${DEMO_ORG}/${name}`;
-        if (repo === base || repo === LEGACY_DEMO_FORK) continue;
-        const description = creationDescription(config, repo, id);
+        if (isForkBaseRepo(repo) || repo === LEGACY_DEMO_FORK) continue;
+        const description = creationDescription(config, repo, id, base);
         let info = await locateRepo(config, repo);
         if (info && (!info.private || info.description !== description)) continue;
 
         const receipt = (sha: string): ForkReceipt => ({
-          base_repo: base, base_name: DEMO_BASE_NAME, base_sha: seed, fork_repo: repo,
+          base_repo: base.repo, base_name: base.name, base_sha: seed, seed_sha: seed, fork_repo: repo,
           fork_url: `https://github.com/${repo}`, fork_commit_sha: sha, client_name,
           playbook_count: bands.runs, identity_count: bands.identity,
           skipped_private_count: bands.excluded_private, still_mentions_original, check_errors: 0, pack_ids: [],
@@ -122,7 +127,7 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
         }
 
         await writeText(destination, MANIFEST_PATH, manifestText({
-          base_repo: base, base_commit: seed, base_tag: DEMO_SEED_TAG, forked_at: forkedAt,
+          base_repo: base.repo, base_commit: seed, base_tag: SEED_TAG, seed_commit: seed, forked_at: forkedAt,
           bands, fork_repo: repo, client_name, creation_id: id, pack_ids: [],
         }));
         await compileAndCheck(config, destination);

@@ -171,7 +171,6 @@ test("fork and updates isolate history, route only approved content, and preserv
     const data = descriptions.get(repo);
     if (!data) return json({ message: "Repository not found." }, 404);
     if (!endpoint) return json({ full_name: repo, default_branch: "main", ...data });
-    if (endpoint === "commits/seed-v1") return json({ sha: seed });
     if (endpoint === "git/ref/heads/main") {
       if (repo === DEMO_BASE_REPO && moveBaseAfterReads > 0 && --moveBaseAfterReads === 0) {
         git(source, "push", "-q", remote(DEMO_BASE_REPO), "main");
@@ -218,11 +217,11 @@ test("fork and updates isolate history, route only approved content, and preserv
   await assert.rejects(createFork(config, "unrelated/secret-repo", forkAnswerDefaults), /^Error: Could not create the demo fork\.$/);
   await assert.rejects(getUpdate(config, "external/secret-repo"), /^Error: Could not inspect updates for the demo fork\.$/);
   assert.equal(requests.length, initialNetworkCount);
-  await assert.rejects(createFork({ ...config, structureBin: "/bin/false" }, DEMO_BASE_REPO, forkAnswerDefaults));
+  await assert.rejects(createFork({ ...config, structureBin: "/bin/false" }, DEMO_BASE_REPO, forkAnswerDefaults, seed));
   assert.equal(requests.some((request) => request.startsWith("POST ")), false);
 
-  await assert.rejects(createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), /^Error: Could not create the demo fork\.$/);
-  const created = await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults);
+  await assert.rejects(createFork(config, DEMO_BASE_REPO, forkAnswerDefaults, seed), /^Error: Could not create the demo fork\.$/);
+  const created = await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults, seed);
   assert.equal(created.reused, false);
   const receipt = forkReceiptSchema.parse(created.receipt);
   assert.equal(receipt.fork_repo, "runstructure/maple-vet-2");
@@ -231,7 +230,7 @@ test("fork and updates isolate history, route only approved content, and preserv
   assert.equal(receipt.skipped_private_count, 4);
   assert.deepEqual(receipt.still_mentions_original, ["routines/mention.md"]);
   assert.equal(requests.filter((request) => request.startsWith("POST ")).length, 1);
-  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), { receipt, reused: true });
+  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults, seed), { receipt, reused: true });
   assert.throws(() => git(collision, "rev-parse", "--verify", "HEAD"));
   const destination = remote(receipt.fork_repo);
   assert.equal(git(destination, "rev-list", "--count", "main").trim(), "1");

@@ -1,0 +1,4 @@
+type: skill
+name: draft-incident-status
+about: "Draft a plain-language customer incident update from approved facts."
+version: "1.0.0"

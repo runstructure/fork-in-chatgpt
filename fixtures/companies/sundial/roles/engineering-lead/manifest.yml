@@ -1,0 +1,5 @@
+type: role
+name: engineering-lead
+description: "Own release safety, importer integrity and incident restoration."
+about: "Own release safety, importer integrity and incident restoration."
+version: "1.0.0"

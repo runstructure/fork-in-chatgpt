@@ -3,7 +3,7 @@ import {
   classifyFile, isAlwaysPrivate, isGeneratedPath, isRegularMode, referencesPrivatePath, type FileBand,
 } from "./classify.ts";
 import {
-  api, checkedSha, demoBase, readRemoteText, readRemoteTree, sameEntry, type TreeEntry,
+  api, checkedSha, trustedBase, readRemoteText, readRemoteTree, sameEntry, type TreeEntry,
 } from "./repository.ts";
 
 interface CompareFile {
@@ -38,7 +38,7 @@ interface FilteredCompare {
 export async function filterBaseChanges(
   config: ServerConfig, input: string, beforeSha: string, baseSha: string,
 ): Promise<FilteredCompare> {
-  const base = demoBase(input);
+  const { repo: base } = trustedBase(input);
   checkedSha(beforeSha);
   checkedSha(baseSha);
   const summary: CompareSummary = {

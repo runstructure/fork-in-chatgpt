@@ -143,7 +143,6 @@ test("pack installs are opt-in, additive, pinned, and safe to replay", async (t)
       onRepoInfo(repo);
       return Response.json({ full_name: repo, default_branch: "main", ...description });
     }
-    if (endpoint === "commits/seed-v1") return Response.json({ sha: seed });
     if (endpoint === "git/ref/heads/main") return Response.json({ object: { type: "commit", sha: tip(repo) } });
     const [group, ref] = endpoint.split("/").slice(1);
     if (group === "trees") {
@@ -222,7 +221,7 @@ test("pack installs are opt-in, additive, pinned, and safe to replay", async (t)
   const current = (await installPack(config, packRequest(maple))).receipt;
   assert.equal(current.fork_commit_sha, newHead);
   assert.deepEqual(current.still_mentions_original, ["routines/bright-smile-reference.md"]);
-  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), { receipt: current, reused: true });
+  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults, seed), { receipt: current, reused: true });
   assert.equal(tip(maple), newHead);
 
   const partners = await installPack(config, packRequest(maple, "referral-partners"));

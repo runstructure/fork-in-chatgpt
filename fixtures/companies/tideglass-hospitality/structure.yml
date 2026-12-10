@@ -1,0 +1,24 @@
+version: 1
+name: "Tideglass Hospitality"
+maintainer: owner
+schema:
+  min-app: 8
+gating:
+  company/: founder
+  departments/*/mission.md: founder
+  skills/: owner
+  memory/: open
+departments:
+  - name: guest-services
+    lifecycle: [inquiry, booked, arriving, in-house]
+  - name: property
+    lifecycle: [inspection, service, ready]
+  - name: inn-operations
+    lifecycle: [open, review, closed]
+defaults:
+  runner: codex-cli
+framework-routines:
+  - name: hello
+    description: Summarize the company and its canon
+    engine: built-in
+    command: hello

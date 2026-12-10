@@ -1,0 +1,4 @@
+type: skill
+name: audit-evidence-chain
+about: "Check which source supports each material consulting claim."
+version: "1.0.0"

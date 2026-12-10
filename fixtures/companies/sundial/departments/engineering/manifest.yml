@@ -1,0 +1,6 @@
+type: department
+name: engineering
+description: "Protect the integrity of order reconciliation and make release and incident decisions traceable."
+about: "Protect the integrity of order reconciliation and make release and incident decisions traceable."
+version: "1.0.0"
+lifecycle: [ready, rollout, verified]

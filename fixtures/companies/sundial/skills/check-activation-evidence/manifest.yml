@@ -1,0 +1,4 @@
+type: skill
+name: check-activation-evidence
+about: "Verify the evidence required to declare a warehouse live."
+version: "1.0.0"

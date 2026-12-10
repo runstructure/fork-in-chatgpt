@@ -1,0 +1,4 @@
+type: skill
+name: draft-arrival-note
+about: "Draft a guest-ready arrival note from a verified reservation."
+version: "1.0.0"

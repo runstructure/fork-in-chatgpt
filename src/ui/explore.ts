@@ -3,32 +3,15 @@ import { OpenAIExtensions } from "@openai/mcp-extensions/app";
 import "@openai/mcp-extensions/app/styles.css";
 import "./cards.css";
 import "./explore.css";
-import { DEMO_BASE_REPO } from "../fork/bases.ts";
 import {
   exploreOpenOutputSchema,
   listForkableOutputSchema,
   type ExploreOpenOutput,
+  type ForkBaseReference,
   type ForkableEntry,
 } from "../fork/types.ts";
 import { mountExplorePack } from "./explore_pack.ts";
 import { mountForkPanel } from "./fork_panel_view.ts";
-
-const previews: readonly ForkableEntry[] = [
-  {
-    name: "Sundial",
-    description: "Four-department SaaS structure and operating routines.",
-    availability: "preview",
-    playbook_count: 34,
-    identity_count: 6,
-  },
-  {
-    name: "Alder Advisory",
-    description: "Boutique consultancy roles, briefs, and review gates.",
-    availability: "preview",
-    playbook_count: 19,
-    identity_count: 4,
-  },
-];
 
 const gallery = document.querySelector<HTMLDivElement>("#gallery")!;
 const explore = document.querySelector<HTMLElement>("#company-explore")!;
@@ -55,36 +38,31 @@ const pack = mountExplorePack(app, packsSection);
 let connected = false;
 let receivedCatalog = false;
 let fallbackTimer: number | undefined;
-let forkButton: HTMLButtonElement | undefined;
-let selection: { name: string; repo: string } | undefined;
-let catalogEntries: ForkableEntry[] | undefined;
+let selection: { base: ForkBaseReference; button: HTMLButtonElement } | undefined;
+let catalogEntries: ForkableEntry[] = [];
 
-function syncForkButton() {
-  if (!forkButton) return;
-  forkButton.disabled = !connected;
-}
-
-function openFork(name: string, repo: string) {
+function openFork(base: ForkBaseReference, button: HTMLButtonElement) {
   if (!connected || !forkPanel.hidden) return;
 
-  selection = { name, repo };
+  selection = { base, button };
   forkStatus.textContent = "";
   explore.hidden = true;
   forkPanel.hidden = false;
-  void panel.openDetails(repo);
+  void panel.openDetails(base);
 }
 
 backToExplore.addEventListener("click", () => {
+  const button = selection?.button;
   selection = undefined;
   forkPanel.hidden = true;
   explore.hidden = false;
-  (forkButton ?? search).focus();
+  (button?.isConnected ? button : search).focus();
 });
 
 forkInChat.addEventListener("click", async () => {
   const message = openaiExtensions.message;
   if (!selection || !message || forkNavigation.disabled) return;
-  const { name, repo } = selection;
+  const { base_name: name, base_repo: repo } = selection.base;
   forkNavigation.disabled = true;
   forkInChat.textContent = "Sending…";
   forkStatus.className = "";
@@ -108,9 +86,9 @@ forkInChat.addEventListener("click", async () => {
 });
 
 function renderCard(entry: ForkableEntry) {
-  const repo = entry.availability === "forkable" && entry.base_repo === DEMO_BASE_REPO ? entry.base_repo : undefined;
+  const forkable = entry.availability === "forkable";
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
-  card.querySelector(".company-availability")!.textContent = repo ? "Forkable" : "Preview";
+  card.querySelector(".company-availability")!.textContent = forkable ? "Forkable" : "Preview";
   card.querySelector("h3")!.textContent = entry.name;
   card.querySelector(".company-description")!.textContent = entry.description;
 
@@ -118,7 +96,7 @@ function renderCard(entry: ForkableEntry) {
   const bands = [
     { style: "operating", label: "operating files", count: entry.playbook_count },
     { style: "identity", label: "identity files", count: entry.identity_count },
-    { style: "private", label: "private records", count: entry.private_count },
+    { style: "private", label: "private files", count: forkable ? entry.private_count : undefined },
   ];
   for (const { style, label, count } of bands) {
     if (count === undefined || (entry.availability === "preview" && count === 0)) continue;
@@ -129,12 +107,14 @@ function renderCard(entry: ForkableEntry) {
   }
   counts.hidden = counts.childElementCount === 0;
 
-  if (repo) {
+  if (forkable) {
+    const base = { base_name: entry.name, base_repo: entry.base_repo, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha };
     card.classList.add("featured");
-    forkButton = card.querySelector("button")!;
-    forkButton.hidden = false;
-    forkButton.setAttribute("aria-label", `Use ${entry.name} template`);
-    forkButton.addEventListener("click", () => openFork(entry.name, repo));
+    const button = card.querySelector("button")!;
+    button.hidden = false;
+    button.disabled = !connected;
+    button.setAttribute("aria-label", `Use ${entry.name} template`);
+    button.addEventListener("click", () => openFork(base, button));
   }
   return card;
 }
@@ -142,31 +122,26 @@ function renderCard(entry: ForkableEntry) {
 function renderSearchResults() {
   const query = search.value;
   const packMatches = pack.setQuery(query);
-  if (!catalogEntries) return;
 
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const visibleEntries = catalogEntries.filter(({ name, description }) => {
     const searchable = `${name} ${description}`.toLowerCase();
     return terms.every((term) => searchable.includes(term));
   });
-  forkButton = undefined;
   gallery.replaceChildren(...visibleEntries.map(renderCard));
   companiesSection.hidden = visibleEntries.length === 0;
   searchStatus.textContent = terms.length && companiesSection.hidden && !packMatches
     ? "No templates or packs match your search."
     : "";
-  syncForkButton();
 }
 
 search.addEventListener("input", renderSearchResults);
 
 function renderCatalog({ entries }: ExploreOpenOutput) {
-  const featured = entries.find((entry) => entry.availability === "forkable" && entry.base_repo === DEMO_BASE_REPO);
-  const serverPreviews = entries.filter((entry) => entry.availability === "preview");
-  const serverNames = new Set(serverPreviews.map(({ name }) => name.toLowerCase()));
-  catalogEntries = [...serverPreviews, ...previews.filter(({ name }) => !serverNames.has(name.toLowerCase()))];
-  if (featured) catalogEntries.unshift(featured);
-  catalogStatus.textContent = featured ? "" : "Bright Smile Dental is currently unavailable.";
+  catalogEntries = entries;
+  catalogStatus.textContent = entries.some((entry) => entry.availability === "forkable")
+    ? ""
+    : "No forkable company templates are available.";
   renderSearchResults();
 }
 
@@ -199,7 +174,6 @@ async function connect() {
     panel.connectionReady();
     pack.connectionReady();
     forkInChat.hidden = !openaiExtensions.message;
-    syncForkButton();
     // Hosts deliver the tool result just after the initialization handshake.
     if (!receivedCatalog) fallbackTimer = window.setTimeout(loadCatalog, 200);
   } catch {

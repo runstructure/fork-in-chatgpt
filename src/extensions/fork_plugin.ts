@@ -9,7 +9,7 @@ import type { OpenAIForm, OpenAIUiResourceMetadata } from "@openai/mcp-extension
 import { requestFormInput } from "@openai/mcp-extensions/server";
 import { z } from "zod";
 import type { EventRegistry } from "../events/registry.ts";
-import { DEMO_BASE_REPO, isForkBaseRepo } from "../fork/bases.ts";
+import { findForkBase, forkBaseReference, forkBases, SEED_TAG, type ForkBase } from "../fork/bases.ts";
 import {
   baseUpdatedInputSchema,
   baseUpdatedPayloadSchema,
@@ -18,7 +18,7 @@ import {
   exploreOpenInputSchema,
   exploreOpenOutputSchema,
   FORK_FORM_PRESENTATION,
-  forkAnswerDefaults,
+  forkDefaultsForBase,
   forkAnswersSchema,
   forkInputSchema,
   forkOutputSchema,
@@ -41,33 +41,33 @@ const UPDATE_CARD_URI = "ui://structure/update-card";
 const EXPLORE_URI = "ui://structure/explore";
 const EXPLORE_CHAT_URI = "ui://structure/explore/catalog";
 const FORM_KEY = "fork_answers";
-const formSchema = {
+const forkForm = (defaults: ForkAnswers) => ({
   type: "object",
   properties: {
     client_name: {
       type: "string",
       title: "New client name",
-      default: forkAnswerDefaults.client_name,
+      default: defaults.client_name,
       minLength: 1,
       maxLength: 100,
     },
     owner_and_voice: {
       type: "string",
       title: "Owner and voice",
-      default: forkAnswerDefaults.owner_and_voice,
+      default: defaults.owner_and_voice,
       minLength: 1,
       maxLength: 240,
     },
     about: {
       type: "string",
       title: "What does the company do?",
-      default: forkAnswerDefaults.about,
+      default: defaults.about,
       minLength: 1,
       maxLength: 1200,
     },
   },
   required: ["client_name", "owner_and_voice", "about"],
-} satisfies OpenAIForm;
+} satisfies OpenAIForm);
 const submissionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("accept"), content: forkAnswersSchema }),
   z.object({ action: z.enum(["cancel", "decline"]) }),
@@ -75,36 +75,15 @@ const submissionSchema = z.discriminatedUnion("action", [
 
 const catalog: ListForkableOutput = {
   entries: [
-    {
-      name: "Bright Smile Dental",
-      description: "Dental practice operations for client intake, kickoff, and weekly updates.",
+    ...forkBases.map((base) => ({
+      name: base.name,
+      description: base.description,
       availability: "forkable",
-      base_repo: DEMO_BASE_REPO,
-      playbook_count: 28,
-      identity_count: 5,
-      private_count: 6,
-    },
-    {
-      name: "Sundial",
-      description: "Operating routines for a four-department software company.",
-      availability: "preview",
-      playbook_count: 34,
-      identity_count: 6,
-    },
-    {
-      name: "Alder Advisory",
-      description: "Roles, briefs, and review steps for a boutique consultancy.",
-      availability: "preview",
-      playbook_count: 19,
-      identity_count: 4,
-    },
-    {
-      name: "Tideglass Hospitality",
-      description: "Guest check-in, room turnover, and shift handoffs for a small inn.",
-      availability: "preview",
-      playbook_count: 0,
-      identity_count: 0,
-    },
+      base_repo: base.repo,
+      seed_tag: SEED_TAG,
+      seed_sha: base.seedSha,
+      ...base.counts,
+    } as const)),
     {
       name: "Elm & Ink Studio",
       description: "Creative briefs, design reviews, and asset handoffs for a branding studio.",
@@ -126,8 +105,11 @@ function listCatalog() {
   const text = catalog.entries.map((entry) => {
     if (entry.availability === "preview") return `${entry.name} (preview) · ${entry.description}`;
 
-    const counts = [`${entry.playbook_count} operating files`, `${entry.identity_count} identity files`];
-    if (entry.private_count !== undefined) counts.push(`${entry.private_count} private records`);
+    const counts = [
+      `${entry.playbook_count} operating files`,
+      `${entry.identity_count} identity files`,
+      `${entry.private_count} private files`,
+    ];
     return [entry.name, ...counts].join(" · ");
   }).join("\n");
   return {
@@ -159,10 +141,11 @@ function forkResult(result: ForkOutput, confirmation?: { url: string; token: str
   };
 }
 
-function forkPreview(confirmation?: { url: string; token: string }, requiresReview = false, answers?: ForkAnswers) {
+function forkPreview(base: ForkBase, confirmation?: { url: string; token: string }, requiresReview = false, answers?: ForkAnswers) {
   const result = forkResult({
     status: "preview",
-    client_name: answers?.client_name ?? forkAnswerDefaults.client_name,
+    base: forkBaseReference(base),
+    client_name: answers?.client_name ?? forkDefaultsForBase(base.repo).client_name,
     message: requiresReview
       ? "Select Review client details in the fork card to continue setup."
       : confirmation
@@ -183,25 +166,30 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
   { base_repo },
   context,
 ) => {
+  let base: ForkBase | undefined;
   try {
-    if (!isForkBaseRepo(normalizeRepo(base_repo))) {
-      return forkResult({ status: "unavailable", message: "Choose a base from list_forkable." });
-    }
+    base = findForkBase(normalizeRepo(base_repo));
   } catch {
-    return forkResult({ status: "unavailable", message: "Choose a base from list_forkable." });
+    // Invalid repository arguments use the same response as unknown bases.
   }
+  if (!base) {
+    return forkResult({ status: "unavailable", message: "Choose a company template from list_forkable." });
+  }
+  const selected = base;
+  const issueConfirmation = () => runtime?.issueConfirmation(selected);
+  const formSchema = forkForm(forkDefaultsForBase(base.repo));
 
   const response = context.mcpReq.inputResponses?.[FORM_KEY];
   try {
     const form = requestFormInput(context, {
       key: FORM_KEY,
       mode: "form",
-      message: "Tell us about the company you’re creating from Bright Smile Dental.",
+      message: `Tell us about the company you’re creating from ${base.name} (${SEED_TAG} · ${base.seedSha.slice(0, 7)}).`,
       requestedSchema: formSchema,
     });
     if ("resultType" in form) {
       if (context.mcpReq._meta?.[FORK_FORM_PRESENTATION] === "in-card") {
-        return forkPreview(runtime?.issueConfirmation());
+        return forkPreview(base, issueConfirmation());
       }
       const request = form.inputRequests?.[FORM_KEY];
       if (request?.method === "elicitation/create" && request.params.mode === "form") {
@@ -213,7 +201,7 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     }
   } catch {
     if (response === undefined) {
-      return forkPreview(runtime?.issueConfirmation());
+      return forkPreview(base, issueConfirmation());
     }
   }
 
@@ -230,21 +218,22 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     console.warn("[fork] incomplete or invalid form response", { answeredFields });
     return forkResult({
       status: "unavailable",
+      base: forkBaseReference(base),
       message: "The form reply was incomplete or invalid. Open Fork again and submit all three fields.",
-    }, runtime?.issueConfirmation());
+    }, issueConfirmation());
   }
 
   if (submission.data.action === "cancel") {
-    const confirmation = runtime?.issueConfirmation();
-    if (confirmation) return forkPreview(confirmation);
+    const confirmation = issueConfirmation();
+    if (confirmation) return forkPreview(base, confirmation);
   }
   if (submission.data.action !== "accept") {
-    const confirmation = runtime?.issueConfirmation();
-    if (confirmation) return forkPreview(confirmation, true);
+    const confirmation = issueConfirmation();
+    if (confirmation) return forkPreview(base, confirmation, true);
     return forkResult({ status: "cancelled", message: "Fork cancelled." });
   }
   // Native Continue only collects details. The card owns the final write action.
-  return forkPreview(runtime?.issueConfirmation(), false, submission.data.content);
+  return forkPreview(base, issueConfirmation(), false, submission.data.content);
 };
 
 function registerPanel(server: McpServer, name: string, title: string, uri: string, connectOrigin?: string) {
@@ -349,7 +338,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
           const update = await runtime.operations.getUpdate(config, fork_repo);
           const result = getUpdateOutputSchema.parse({
             ...update,
-            ...runtime.notifications(update.base_sha, update.fork_repo),
+            ...runtime.notifications(update.base_repo, update.base_sha, update.fork_repo),
           });
           return {
             content: [{
@@ -383,8 +372,8 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
             content: [{ type: "text", text: result.message }],
             structuredContent: applyUpdateOutputSchema.parse({
               ...result,
-              ...(ledger && { ledger: { ...ledger, ...runtime.notifications(ledger.base_sha, ledger.fork_repo) } }),
-              ...(update && { update: { ...update, ...runtime.notifications(update.base_sha, update.fork_repo) } }),
+              ...(ledger && { ledger: { ...ledger, ...runtime.notifications(ledger.base_repo, ledger.base_sha, ledger.fork_repo) } }),
+              ...(update && { update: { ...update, ...runtime.notifications(update.base_repo, update.base_sha, update.fork_repo) } }),
             }),
           };
         } catch {

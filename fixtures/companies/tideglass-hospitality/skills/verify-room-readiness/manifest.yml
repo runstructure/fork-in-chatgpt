@@ -1,0 +1,4 @@
+type: skill
+name: verify-room-readiness
+about: "Record a second pass on a just-serviced or repaired room."
+version: "1.0.0"

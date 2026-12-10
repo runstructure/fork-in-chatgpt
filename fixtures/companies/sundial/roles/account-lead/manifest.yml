@@ -1,0 +1,5 @@
+type: role
+name: account-lead
+description: "Own discovery, qualification, accepted scope and renewal terms."
+about: "Own discovery, qualification, accepted scope and renewal terms."
+version: "1.0.0"

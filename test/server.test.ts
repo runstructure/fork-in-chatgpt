@@ -7,7 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { signStandardWebhook } from "../src/events/webhook.ts";
-import { DEMO_BASE_REPO } from "../src/fork/bases.ts";
+import { DEMO_BASE_REPO, DEMO_BASE_SEED_SHA, forkBases } from "../src/fork/bases.ts";
 import { FORK_FORM_PRESENTATION, forkAnswerDefaults, listForkableOutputSchema } from "../src/fork/types.ts";
 import type { ForkOperations } from "../src/fork_runtime.ts";
 import { createHostedMcpApp } from "../src/server.ts";
@@ -144,16 +144,18 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
     }).result;
     const { entries } = listForkableOutputSchema.parse(exploreResult.structuredContent);
     assert.deepEqual(entries.map((entry) => [
-      entry.name, entry.availability, entry.base_repo, entry.playbook_count, entry.identity_count, entry.private_count,
+      entry.name, entry.availability, entry.playbook_count, entry.identity_count,
+      ...(entry.availability === "forkable" ? [entry.base_repo, entry.seed_tag, entry.seed_sha, entry.private_count] : []),
     ]), [
-      ["Bright Smile Dental", "forkable", DEMO_BASE_REPO, 28, 5, 6],
-      ["Sundial", "preview", undefined, 34, 6, undefined],
-      ["Alder Advisory", "preview", undefined, 19, 4, undefined],
-      ["Tideglass Hospitality", "preview", undefined, 0, 0, undefined],
-      ["Elm & Ink Studio", "preview", undefined, 0, 0, undefined],
-      ["Cedarline Field Services", "preview", undefined, 0, 0, undefined],
+      ["Bright Smile Dental", "forkable", 28, 5, DEMO_BASE_REPO, "seed-v1", DEMO_BASE_SEED_SHA, 6],
+      ...forkBases.slice(1).map((base) => [
+        base.name, "forkable", base.counts.playbook_count, base.counts.identity_count,
+        base.repo, "seed-v1", base.seedSha, base.counts.private_count,
+      ]),
+      ["Elm & Ink Studio", "preview", 0, 0],
+      ["Cedarline Field Services", "preview", 0, 0],
     ]);
-    assert.match(exploreResult.content[0].text, /Bright Smile Dental · 28 operating files · 5 identity files · 6 private records/);
+    assert.match(exploreResult.content[0].text, /Bright Smile Dental · 28 operating files · 5 identity files · 6 private files/);
     for (const entry of entries.filter((item) => item.availability === "preview")) {
       assert.ok(exploreResult.content[0].text.includes(`${entry.name} (preview) · ${entry.description}`));
     }
@@ -547,8 +549,9 @@ function mockForkOperations(overrides: Partial<ForkOperations>): ForkOperations 
 test("the app confirmation is private to the UI and creates one fork on explicit submit", async () => {
   let writes = 0;
   const forkOperations = mockForkOperations({
-    async createFork(_config, repo, answers) {
+    async createFork(_config, repo, answers, seed) {
       writes++;
+      assert.equal(seed, DEMO_BASE_SEED_SHA);
       assert.equal(repo, DEMO_BASE_REPO);
       assert.deepEqual(answers, forkAnswerDefaults);
       return {
@@ -556,7 +559,7 @@ test("the app confirmation is private to the UI and creates one fork on explicit
         receipt: {
           base_repo: repo,
           base_name: "Bright Smile Dental",
-          base_sha: "a".repeat(40),
+          base_sha: DEMO_BASE_SEED_SHA,
           fork_repo: "runstructure/maple-vet",
           fork_url: "https://github.com/runstructure/maple-vet",
           fork_commit_sha: "b".repeat(40),

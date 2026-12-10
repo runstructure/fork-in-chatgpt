@@ -1,0 +1,6 @@
+type: department
+name: product
+description: "Turn repeated warehouse problems into testable changes."
+about: "Turn repeated warehouse problems into testable changes."
+version: "1.0.0"
+lifecycle: [discovery, shaped, shipped]

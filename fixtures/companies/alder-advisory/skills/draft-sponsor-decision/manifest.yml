@@ -1,0 +1,4 @@
+type: skill
+name: draft-sponsor-decision
+about: "Turn checked evidence into a concise sponsor decision memo."
+version: "1.0.0"

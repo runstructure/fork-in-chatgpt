@@ -1,4 +1,4 @@
-import { DEMO_BASE_REPO, isForkBaseRepo } from "../fork/bases.ts";
+import { findForkBase } from "../fork/bases.ts";
 import { baseUpdatedPayloadSchema } from "../fork/types.ts";
 import type { ForkRuntime } from "../fork_runtime.ts";
 import type { GitHubWebhookListener } from "../server.ts";
@@ -11,7 +11,9 @@ export function deliverBaseUpdates(events: EventRegistry, runtime: ForkRuntime):
   return async ({ event, payload }) => {
     if (event !== "push" || payload.forced === true) return;
     const repo = payload.repository as { full_name?: string; default_branch?: string } | undefined;
-    if (typeof repo?.full_name !== "string" || !isForkBaseRepo(repo.full_name)) return;
+    if (typeof repo?.full_name !== "string") return;
+    const base = findForkBase(repo.full_name);
+    if (!base) return;
     if (payload.ref !== `refs/heads/${repo.default_branch ?? "main"}`) return;
     const { before, after } = payload;
     if (typeof before !== "string" || typeof after !== "string") return;
@@ -20,20 +22,20 @@ export function deliverBaseUpdates(events: EventRegistry, runtime: ForkRuntime):
     const subscriptions = await events.store.listByEvent("base.updated");
     const forks = [...new Set(subscriptions.flatMap((sub) => {
       const { base_repo, fork_repo } = sub.arguments;
-      return base_repo === DEMO_BASE_REPO && typeof fork_repo === "string" ? [fork_repo] : [];
+      return base_repo === base.repo && typeof fork_repo === "string" ? [fork_repo] : [];
     }))].sort();
     if (forks.length === 0) return;
 
-    const changes = await runtime.operations.getBaseChanges(runtime.config, DEMO_BASE_REPO, before, after);
+    const changes = await runtime.operations.getBaseChanges(runtime.config, base.repo, before, after);
     if (changes.changed_runs_files.length === 0) return;
 
     const notified = new Set<string>();
-    runtime.recordDeliveries(after, notified);
+    runtime.recordDeliveries(base.repo, after, notified);
     await Promise.all(forks.map(async (forkRepo) => {
       const payload = baseUpdatedPayloadSchema.parse({
         ...changes,
-        base_repo: DEMO_BASE_REPO,
-        base_name: "Bright Smile Dental",
+        base_repo: base.repo,
+        base_name: base.name,
         base_sha: after,
         fork_repo: forkRepo,
         forks_notified_count: forks.length,

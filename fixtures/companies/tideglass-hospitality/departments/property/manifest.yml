@@ -1,0 +1,6 @@
+type: department
+name: property
+description: "Return rooms to reliable service with a verified turnover and an honest room status."
+about: "Return rooms to reliable service with a verified turnover and an honest room status."
+version: "1.0.0"
+lifecycle: [inspection, service, ready]

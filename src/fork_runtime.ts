@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { ServerConfig } from "./config.ts";
-import { DEMO_BASE_REPO } from "./fork/bases.ts";
+import { forkBaseReference, type ForkBase } from "./fork/bases.ts";
 import type { ForkCreation } from "./fork/fork.ts";
 import {
   forkAnswersSchema,
@@ -21,7 +21,7 @@ type BaseChanges = Pick<BaseUpdatedPayload,
 >;
 
 export interface ForkOperations {
-  createFork(config: ServerConfig, repo: string, answers: ForkAnswers): Promise<ForkCreation>;
+  createFork(config: ServerConfig, repo: string, answers: ForkAnswers, seedSha: string): Promise<ForkCreation>;
   getUpdate(config: ServerConfig, repo: string): Promise<GetUpdateOutput>;
   applyUpdate(config: ServerConfig, input: ApplyUpdateInput): Promise<ApplyUpdateOutput>;
   installPack?(config: ServerConfig, input: InstallPackInput): Promise<InstallPackOutput>;
@@ -42,6 +42,7 @@ export const forkConfirmationInput = z.strictObject({
 
 interface Confirmation {
   expires: number;
+  base: ForkBase;
   submission?: { key: string; result: Promise<ForkOutput> };
 }
 
@@ -60,7 +61,7 @@ export class ForkRuntime {
     this.operations = operations;
   }
 
-  issueConfirmation(): { url: string; token: string } | undefined {
+  issueConfirmation(base: ForkBase): { url: string; token: string } | undefined {
     if (!this.config.githubToken) return;
     const now = Date.now();
     for (const [token, confirmation] of this.confirmations) {
@@ -68,7 +69,7 @@ export class ForkRuntime {
     }
     if (this.confirmations.size >= CONFIRMATION_LIMIT) return;
     const token = randomBytes(32).toString("base64url");
-    this.confirmations.set(token, { expires: now + CONFIRMATION_TTL });
+    this.confirmations.set(token, { expires: now + CONFIRMATION_TTL, base });
     return { url: new URL(FORK_CONFIRMATION_PATH, this.config.publicBaseUrl).href, token };
   }
 
@@ -79,17 +80,21 @@ export class ForkRuntime {
     if (confirmation.submission) {
       return confirmation.submission.key === key ? confirmation.submission.result : undefined;
     }
-    const result = this.fork(answers);
+    const result = this.fork(confirmation.base, answers);
     confirmation.submission = { key, result };
     return result;
   }
 
-  private async fork(answers: ForkAnswers): Promise<ForkOutput> {
+  private async fork(base: ForkBase, answers: ForkAnswers): Promise<ForkOutput> {
+    const reference = forkBaseReference(base);
     try {
-      const creation = await this.operations.createFork(this.config, DEMO_BASE_REPO, answers);
+      const creation = await this.operations.createFork(this.config, base.repo, answers, base.seedSha);
       const receipt = forkReceiptSchema.parse(creation.receipt);
+      if (receipt.base_repo !== base.repo || receipt.base_name !== base.name ||
+          (receipt.seed_sha ?? receipt.base_sha) !== base.seedSha) throw new Error("Unexpected base receipt.");
       return {
         status: "forked",
+        base: reference,
         client_name: receipt.client_name,
         message: creation.reused
           ? `Existing company repository · ${receipt.fork_repo}`
@@ -100,21 +105,22 @@ export class ForkRuntime {
       console.error("[fork] company fork failed");
       return {
         status: "unavailable",
+        base: reference,
         message: "The fork could not be created. Check GitHub access and the company template before retrying.",
       };
     }
   }
 
-  recordDeliveries(baseSha: string, forks: ReadonlySet<string>): void {
-    this.deliveries.set(baseSha, forks);
+  recordDeliveries(baseRepo: string, baseSha: string, forks: ReadonlySet<string>): void {
+    this.deliveries.set(`${baseRepo}:${baseSha}`, forks);
     if (this.deliveries.size > UPDATE_HISTORY_LIMIT) {
       const oldest = this.deliveries.keys().next().value;
       if (oldest) this.deliveries.delete(oldest);
     }
   }
 
-  notifications(baseSha: string, forkRepo: string) {
-    const delivered = this.deliveries.get(baseSha);
+  notifications(baseRepo: string, baseSha: string, forkRepo: string) {
+    const delivered = this.deliveries.get(`${baseRepo}:${baseSha}`);
     return {
       forks_notified_count: delivered?.size ?? 0,
       other_forks_notified: [...delivered ?? []].filter((repo) => repo !== forkRepo).sort(),

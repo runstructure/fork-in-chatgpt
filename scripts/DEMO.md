@@ -13,6 +13,9 @@ bundled HTML match the tested build. Give desktop QA one action and one expected
 visible result for that release. Include the current release and ask for the
 visible label or screenshot if Work behaves differently.
 
+See the [company seed release handoff](COMPANY-SEEDS.md) for publishing and
+deploying the additional Company Explore playbooks after rehearsal.
+
 ## Plugin ZIP
 
 From the repository root, run `python3 scripts/build-plugin.py`. Import
@@ -29,8 +32,9 @@ authentication set to **None**.
    read-only install check.
 3. To verify the starter prompt, choose **Try now** and send “Show me the
    company templates I can fork.” Bright Smile Dental is forkable and shows
-   28 operating files, 5 identity files, and 6 private records. The other
-   companies are previews. **Search templates and packs** identifies the
+   28 operating files, 5 identity files, and 6 private records. Sundial, Alder
+   Advisory, and Tideglass Hospitality also have pinned seeds. **Search templates
+   and packs** identifies the
    current gallery. Use the starter prompt in a fresh Work chat if the desktop
    sidebar has kept an earlier gallery open.
 4. Search for **Go-to-market**, **Referral Partners**, or **Team Onboarding** to find

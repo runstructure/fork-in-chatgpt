@@ -1,0 +1,6 @@
+type: department
+name: advisory
+description: "Turn a sponsor\u2019s open question into a decision grounded in traceable evidence."
+about: "Turn a sponsor\u2019s open question into a decision grounded in traceable evidence."
+version: "1.0.0"
+lifecycle: [framing, evidence, review, delivered]

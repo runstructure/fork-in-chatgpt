@@ -1,15 +1,17 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { z } from "zod";
 import "./fork_panel.css";
-import { DEMO_BASE_REPO } from "../fork/bases.ts";
+import { findForkBase, forkBaseReference } from "../fork/bases.ts";
 import { packs, type PackId } from "../fork/pack_catalog.ts";
 import {
   FORK_FORM_PRESENTATION,
-  forkAnswerDefaults,
   forkAnswersSchema,
+  forkDefaultsForBase,
+  forkInputSchema,
   forkOutputSchema,
   listForkableOutputSchema,
   type ForkAnswers,
+  type ForkBaseReference,
   type ForkOutput,
   type ForkReceipt,
   type InstallPackInput,
@@ -73,6 +75,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const navigation = root.querySelector<HTMLFieldSetElement>("#fork-navigation");
 
   let connected = false;
+  let selectedBase: ForkBaseReference | undefined;
   let confirmation: Confirmation | undefined;
   let stagedAnswers: ForkAnswers | undefined;
   let openingDetails = false;
@@ -102,6 +105,20 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const endpoint = new URL("/fork/confirm", url.origin);
     if (url.href !== endpoint.href) return;
     return { url: endpoint.href, token: result.data.token };
+  }
+
+  function selectBase(base: ForkBaseReference) {
+    selectedBase = base;
+    const defaults = forkDefaultsForBase(base.base_repo);
+    for (const [name, value] of Object.entries(defaults)) {
+      const field = previewForm.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.defaultValue = value;
+    }
+    previewForm.reset();
+  }
+
+  function seedLabel(base: ForkBaseReference) {
+    return `${base.base_name} (${base.seed_tag} · ${base.seed_sha.slice(0, 7)})`;
   }
 
   function syncPackButtons() {
@@ -149,12 +166,12 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const completed = status === "forked";
     stagedAnswers = undefined;
     confirmation = completed ? undefined : nextConfirmation;
-    forkTitle.textContent = confirmation || canReview ? "Fork a company" : forkTitles[status];
-    forkMessage.textContent = confirmation && !canReview
-      ? "Enter the details for the new client."
-      : message;
+    forkTitle.textContent = (confirmation || canReview) && selectedBase ? `Fork ${selectedBase.base_name}` : forkTitles[status];
+    forkMessage.textContent = confirmation && !canReview && selectedBase
+      ? `Enter the details for the new client using ${seedLabel(selectedBase)}.`
+      : completed && selectedBase ? `Playbook from ${seedLabel(selectedBase)}.` : message;
     previewDetails.open = Boolean(confirmation) && !canReview;
-    previewDetails.hidden = completed || canReview;
+    previewDetails.hidden = completed || canReview || !selectedBase;
     reviewDetails.hidden = !canReview;
     catalogPanel.hidden = completed || canReview || !showCatalog;
     previewSummary.hidden = true;
@@ -179,8 +196,15 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     return true;
   }
 
-  function receiveInput() {
-    if (!updateCard.hidden || !previewDetails.hidden || !confirmDetails.hidden || !receiptPanel.hidden) return;
+  function receiveInput(input: Parameters<NonNullable<App["ontoolinput"]>>[0]) {
+    if (!updateCard.hidden || openingDetails || submitting || stagedAnswers || confirmation || currentReceipt) return;
+    const args = forkInputSchema.safeParse(input.arguments);
+    if (args.success) {
+      const repo = args.data.base_repo.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "");
+      const base = findForkBase(repo);
+      if (base) selectBase(forkBaseReference(base));
+    }
+    if (!previewDetails.hidden || !confirmDetails.hidden || !receiptPanel.hidden) return;
     forkTitle.textContent = "Fork receipt";
     forkMessage.textContent = "Waiting for the fork result…";
   }
@@ -198,8 +222,15 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
 
     const result = parsed.data;
+    if (result.base) {
+      if (selectedBase && (selectedBase.base_repo !== result.base.base_repo || selectedBase.seed_sha !== result.base.seed_sha)) {
+        renderResult({ status: "cancelled", message: "The base changed. Select Review client details to refresh the form." });
+        return;
+      }
+      if (!selectedBase) selectBase(result.base);
+    }
     const offered = _meta?.forkConfirmation;
-    const nextConfirmation = readConfirmation(offered);
+    const nextConfirmation = result.base && readConfirmation(offered);
     if (nextConfirmation && nextConfirmation.token === confirmation?.token && previewDetails.open) return;
     const formAnswers = forkAnswersSchema.safeParse(_meta?.forkFormAnswers);
     if (result.status === "preview" && !isError && formAnswers.success) {
@@ -218,7 +249,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function receiveCancellation() {
     if (!updateCard.hidden || openingDetails || submitting || !receiptPanel.hidden || confirmation) return;
-    renderResult({ status: "cancelled", message: "The native form closed. Select Review client details to continue here." });
+    renderResult({ status: "cancelled", message: selectedBase
+      ? "The native form closed. Select Review client details to continue here."
+      : "The native form closed. Choose a company template to continue here." }, undefined, Boolean(selectedBase));
   }
 
   async function installPack(pack: typeof packs[number]) {
@@ -265,13 +298,6 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     checkForUpdates.focus();
   });
 
-  for (const [name, value] of Object.entries(forkAnswerDefaults)) {
-    const field = previewForm.elements.namedItem(name);
-    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
-      field.defaultValue = value;
-    }
-  }
-
   previewForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (submitting || stagedAnswers || previewDetails.hidden || !previewDetails.open) return;
@@ -282,10 +308,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
 
     const { client_name, owner_and_voice, about } = answers.data;
-    if (confirmation) {
+    if (confirmation && selectedBase) {
       stagedAnswers = answers.data;
       forkTitle.textContent = "Review client details";
-      forkMessage.textContent = `Create a private GitHub repository for ${client_name} using the Bright Smile Dental template.`;
+      forkMessage.textContent = `Create a private GitHub repository for ${client_name} using the ${seedLabel(selectedBase)} template.`;
       previewDetails.hidden = true;
       confirmDetails.hidden = false;
       catalogPanel.hidden = true;
@@ -304,8 +330,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   });
 
   createForkButton.addEventListener("click", async () => {
-    if (!confirmation || !stagedAnswers || submitting || confirmDetails.hidden) return;
+    if (!confirmation || !selectedBase || !stagedAnswers || submitting || confirmDetails.hidden) return;
     const { url, token } = confirmation;
+    const base = selectedBase;
     const answers = stagedAnswers;
     submitting = true;
     createForkButton.disabled = true;
@@ -337,11 +364,11 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       }
 
       const result = parsed.data;
-      renderResult(result);
-      if (result.status !== "forked") {
-        previewDetails.open = true;
-        previewError.textContent = "Open Fork again to get a fresh confirmation before creating a repository.";
+      if (result.receipt && (result.receipt.base_repo !== base.base_repo ||
+          (result.receipt.seed_sha ?? result.receipt.base_sha) !== base.seed_sha)) {
+        throw new Error("Unexpected base receipt");
       }
+      renderResult(result, undefined, result.status !== "forked");
       forkTitle.focus();
     } catch {
       forkTitle.textContent = "Fork result could not be verified";
@@ -370,11 +397,18 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
         const item = document.createElement("li");
         const name = document.createElement("strong");
         const counts = document.createElement("p");
+        const forkButton = document.createElement("button");
         name.textContent = entry.name;
         const bands = [`${entry.playbook_count} operating files`, `${entry.identity_count} identity files`];
         if (entry.private_count !== undefined) bands.push(`${entry.private_count} private`);
         counts.textContent = bands.join(" · ");
-        item.append(name, counts);
+        forkButton.type = "button";
+        forkButton.className = "action";
+        forkButton.textContent = `Use ${entry.name} template`;
+        forkButton.addEventListener("click", () => void openDetails({
+          base_repo: entry.base_repo, base_name: entry.name, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha,
+        }));
+        item.append(name, counts, forkButton);
         catalogEntries.append(item);
       }
 
@@ -395,22 +429,22 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     forkTitle.focus();
   }
 
-  async function openDetails(baseRepo: string) {
+  async function openDetails(base: ForkBaseReference) {
     if (!connected || openingDetails || submitting) return;
-    previewForm.reset();
+    selectBase(base);
     currentReceipt = undefined;
     openingDetails = true;
     reviewDetails.disabled = true;
     if (navigation) navigation.disabled = true;
     renderResult({ status: "preview", message: "Opening the client details…" });
-    forkTitle.textContent = "Fork a company";
+    forkTitle.textContent = `Fork ${base.base_name}`;
     previewDetails.hidden = true;
     forkTitle.focus();
 
     try {
       const result = await app.callServerTool({
         name: "fork",
-        arguments: { base_repo: baseRepo },
+        arguments: { base_repo: base.base_repo },
         _meta: { [FORK_FORM_PRESENTATION]: "in-card" },
       });
       if (result.isError) throw new Error("The fork form could not be opened");
@@ -427,7 +461,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   reviewDetails.addEventListener("click", () => {
     if (confirmation) showClientDetails(confirmation);
-    else void openDetails(DEMO_BASE_REPO);
+    else if (selectedBase) void openDetails(selectedBase);
   });
 
   function connectionReady() {

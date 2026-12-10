@@ -1,0 +1,5 @@
+type: role
+name: housekeeping-lead
+description: "Assign turnover work and release verified rooms."
+about: "Assign turnover work and release verified rooms."
+version: "1.0.0"

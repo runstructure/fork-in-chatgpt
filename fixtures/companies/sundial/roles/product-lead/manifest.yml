@@ -1,0 +1,5 @@
+type: role
+name: product-lead
+description: "Own the exception-workflow backlog, pilot outcomes and the weekly shape decision."
+about: "Own the exception-workflow backlog, pilot outcomes and the weekly shape decision."
+version: "1.0.0"

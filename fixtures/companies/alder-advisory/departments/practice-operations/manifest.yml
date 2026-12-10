@@ -1,0 +1,6 @@
+type: department
+name: practice-operations
+description: "Keep engagements staffed and financially legible."
+about: "Keep engagements staffed and financially legible."
+version: "1.0.0"
+lifecycle: [planning, delivery, closeout]

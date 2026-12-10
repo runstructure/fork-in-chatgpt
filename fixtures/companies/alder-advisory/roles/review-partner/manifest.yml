@@ -1,0 +1,5 @@
+type: role
+name: review-partner
+description: "Provide an independent recommendation review."
+about: "Provide an independent recommendation review."
+version: "1.0.0"
