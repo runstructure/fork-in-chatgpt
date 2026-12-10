@@ -2,24 +2,30 @@
   color-scheme: light;
 }
 :root {
-  --ink: #0d1a30;
-  --muted: #475870;
+  --ink: #1b2028;
+  --muted: #515a65;
   --paper: #fff;
-  --stock: #eef1f5;
-  --line: #c5d1df;
+  --stock: #f2f3f4;
+  --line: #cfd3d8;
   --accent: #e02a3d;
   --accent-dark: #bb2033;
   --blue: #225f91;
+  --graphite-text: #f4f2ee;
+  --graphite-muted: #c0c3c7;
+  --graphite-edge: #505257;
+  --graphite-glass:
+    linear-gradient(133deg, transparent 29%, rgb(255 255 255 / 4%) 48%, transparent 49%),
+    linear-gradient(156deg, #303236, #222325 55%, #1b1c1e);
   /* Two bands of reflected light follow the angle of the Structure mark. */
   --glass-reflection: linear-gradient(133deg,
     transparent 38%, rgb(255 255 255 / 22%) 46%, rgb(255 255 255 / 82%) 57%,
     rgb(255 255 255 / 14%) 57.5%, rgb(255 255 255 / 8%) 60%,
     rgb(255 255 255 / 65%) 60.5%, transparent 66%);
   --glass-field:
-    linear-gradient(to top, #f8fdff 2px, transparent 2px),
+    linear-gradient(to top, #fff 2px, transparent 2px),
     var(--glass-reflection),
-    linear-gradient(174deg, #f2f7fa 0%, #e2edf3 47%, #ccdee8 100%);
-  --glass-pane: linear-gradient(174deg, #fff, #f0f5f8);
+    linear-gradient(174deg, #f7f8f9, #eef0f2 47%, #e0e4e7);
+  --glass-pane: linear-gradient(174deg, #fff, #f1f2f4);
   --sans: Inter, system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
@@ -46,18 +52,18 @@ body { margin: 0; padding: 0; background: transparent; }
   padding: var(--inset);
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fcfdfe;
+  background: #fcfcfb;
   overflow-wrap: anywhere;
 }
 .surface :is(h1, h2, h3, p, pre, ul, dl, dd) { margin: 0; }
 .surface h1, .surface h2, .surface h3 { color: inherit; text-transform: none; }
 .surface h1 {
-  font: 730 clamp(32px, 5.5cqi, 54px)/1.05 var(--sans);
+  font: 520 clamp(32px, 5.5cqi, 54px)/1.08 var(--sans);
   letter-spacing: -.042em;
   text-wrap: balance;
 }
-.surface h2 { font: 700 clamp(20px, 2.8cqi, 26px)/1.17 var(--sans); letter-spacing: -.025em; }
-.surface h3 { font: 650 17px/1.25 var(--sans); }
+.surface h2 { font: 570 clamp(20px, 2.8cqi, 26px)/1.2 var(--sans); letter-spacing: -.025em; }
+.surface h3 { font: 580 17px/1.25 var(--sans); }
 .stack, .flow { display: grid; min-inline-size: 0; }
 .stack { gap: 14px; }
 .flow { gap: 6px; }

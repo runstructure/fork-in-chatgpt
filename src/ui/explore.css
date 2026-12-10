@@ -19,7 +19,7 @@
   border-block-end: 1px solid var(--line);
   padding-block: 8px 12px;
 }
-.explore-card h3 { font: 700 clamp(18px, 2.4cqi, 25px)/1.12 var(--sans); letter-spacing: -.025em; }
+.explore-card h3 { font: 580 clamp(18px, 2.4cqi, 25px)/1.16 var(--sans); letter-spacing: -.025em; }
 .company-availability { color: var(--muted); font: 500 13px/1.4 var(--mono); }
 .company-description { font-size: 14px; max-width: 60ch; }
 .explore-card .company-counts { padding: 0; list-style: none; gap: 4px 12px; color: var(--muted); font-size: 13px; }
@@ -37,17 +37,32 @@
   gap: 16px clamp(16px, 3.5cqi, 36px);
   align-items: center;
   padding: clamp(16px, 2.8cqi, 30px);
-  border-block: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--glass-field);
 }
 .lead .flow, .lead .company-counts, .lead .action { grid-column: 1; }
 .lead .flow { gap: 6px; }
-.lead h3 { font-size: clamp(29px, 4.3cqi, 45px); }
+.lead h3 { font-size: clamp(29px, 4.3cqi, 45px); font-weight: 520; }
 .lead .company-description { font-size: 15px; color: var(--ink); }
 .lead .action { margin: 0; }
-.template-art { display: none; }
-.lead .template-art { grid-area: 1 / 2 / span 3 / 3; display: grid; place-items: center; align-self: stretch; border-inline-start: 1px solid var(--line); padding-inline-start: 12px; }
-.template-art svg { width: 100%; max-width: 218px; height: auto; }
+.template-art { display: none; margin: 0; }
+.lead .template-art {
+  grid-area: 1 / 2 / span 3 / 3;
+  display: grid;
+  justify-items: center;
+  justify-self: center;
+  gap: 8px;
+  width: min(100%, 200px);
+  padding: 12px;
+  border: 1px solid var(--graphite-edge);
+  border-radius: 10px;
+  background: var(--graphite-glass);
+  box-shadow: 3px 3px 0 #f2f3f4, 4px 4px 0 #9ca1a6;
+}
+.template-art svg { width: 100%; max-width: 140px; height: auto; filter: grayscale(1) invert(1); }
+.template-revision { color: var(--graphite-text); font: 450 12px/1.4 var(--mono); text-align: center; }
+.template-revision:empty { display: none; }
 .recent-repository { justify-content: space-between; border-bottom: 1px solid var(--line); padding-block: 10px; }
 @container (max-width: 525px) {
   .lead .template-art { display: none; }

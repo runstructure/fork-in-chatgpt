@@ -161,6 +161,11 @@ function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommenda
   const focused = layout === "recommendation";
   const forkable = entry.availability === "forkable";
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+  if (lead && forkable) {
+    const revision = card.querySelector<HTMLElement>(".template-revision")!;
+    revision.textContent = `${entry.seed_tag} · ${entry.seed_sha.slice(0, 7)}`;
+    revision.title = entry.seed_sha;
+  }
   const availability = card.querySelector<HTMLElement>(".company-availability")!;
   availability.textContent = "Preview";
   if (forkable) {

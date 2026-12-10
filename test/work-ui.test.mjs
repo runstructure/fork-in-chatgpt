@@ -378,6 +378,8 @@ test("Genesis separates blank starters, project templates, and opened repositori
   await frame.getByRole("button", { name: "Create private repo on GitHub", exact: true }).click();
   await frame.getByRole("heading", { name: "Ridge Project", exact: true }).waitFor();
   assert.equal(writes[0].repo, "runstructure/project-starter");
+  assert.equal(await frame.locator("#private-count").textContent(), "0");
+  assert.equal(await frame.locator("#private-route").isVisible(), false);
   assert.equal(await frame.getByRole("button", { name: "Check for updates" }).count(), 0);
 
   await frame.getByRole("button", { name: "Back to Explore" }).click();
@@ -395,6 +397,7 @@ test("Genesis separates blank starters, project templates, and opened repositori
   await frame.getByRole("button", { name: "Create private repo on GitHub", exact: true }).click();
   await frame.getByRole("heading", { name: "Harbor AI Lab", exact: true }).waitFor();
   await frame.getByText("Written for this project", { exact: true }).waitFor();
+  assert.equal(await frame.locator("#private-route").isVisible(), true);
   await frame.getByRole("button", { name: "Check for updates" }).waitFor();
   assert.equal(writes[1].repo, "runstructure/ai-device-fleet");
   assert.equal(confirmations.length, 2);

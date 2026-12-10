@@ -12,33 +12,45 @@
 </header>
 <div id="fork-receipt" class="stack" hidden>
   <section class="fork-map" aria-label="Fork map">
-    <div class="source-node">
-      <div class="node-heading"><span id="source-kind">Source template</span><code id="source-revision"></code></div>
-      <strong id="source-name"></strong>
-      <dl class="source-private">
-        <div class="map-stat private">
-          <dt id="private-kind">Private records</dt>
-          <dd id="private-count" class="figure"></dd>
-          <dd class="band-note"><i class="lock" aria-hidden="true"></i>Kept at the source</dd>
-        </div>
-      </dl>
+    <div class="map-endpoints">
+      <div class="map-endpoint">
+        <div class="node-heading"><span id="source-kind">Source template</span><code id="source-revision"></code></div>
+        <strong id="source-name"></strong>
+      </div>
+      <div class="map-endpoint">
+        <div class="node-heading"><span>Destination fork</span><code id="fork-revision"></code></div>
+        <strong id="fork-name"></strong>
+      </div>
     </div>
-    <div class="map-bridge" aria-hidden="true"><i></i></div>
-    <div class="fork-node">
-      <div class="node-heading">In this fork<code id="fork-revision"></code></div>
-      <dl class="fork-contents">
-        <div class="map-stat playbook">
-          <dt id="operating-kind">Operating files</dt>
-          <dd id="playbook-count" class="figure"></dd>
-          <dd id="playbook-note" class="band-note"></dd>
-        </div>
-        <div class="map-stat identity">
-          <dt id="identity-kind">Identity files</dt>
-          <dd id="identity-count" class="figure"></dd>
-          <dd id="identity-note" class="band-note"></dd>
-        </div>
-      </dl>
-    </div>
+    <svg class="fork-trace" viewBox="0 0 640 80" preserveAspectRatio="none" fill="none" aria-hidden="true" focusable="false">
+      <g id="private-route" class="route-private">
+        <path d="M5 38H42C89 38 91 67 139 67H162" stroke-dasharray="3 4"/>
+        <path d="M162 62v10"/>
+      </g>
+      <g id="identity-route" class="route-identity">
+        <path d="M437 67h29c54 0 62-29 122-29h47"/>
+        <circle cx="437" cy="67" r="3.5"/>
+      </g>
+      <path id="operating-route" class="route-operating" d="M5 38h40c91 0 112-27 209-27h118c103 0 128 27 216 27h47"/>
+      <g class="revision-nodes"><circle cx="5" cy="38" r="3.5"/><circle cx="635" cy="38" r="3.5"/></g>
+    </svg>
+    <dl class="map-stats">
+      <div class="map-stat private">
+        <dt id="private-kind">Private records</dt>
+        <dd id="private-count" class="figure"></dd>
+        <dd class="band-note">Kept at the source</dd>
+      </div>
+      <div class="map-stat playbook">
+        <dt id="operating-kind">Operating files</dt>
+        <dd id="playbook-count" class="figure"></dd>
+        <dd id="playbook-note" class="band-note"></dd>
+      </div>
+      <div class="map-stat identity">
+        <dt id="identity-kind">Identity files</dt>
+        <dd id="identity-count" class="figure"></dd>
+        <dd id="identity-note" class="band-note"></dd>
+      </div>
+    </dl>
   </section>
   <div class="row verification">
     <span id="check-status" class="badge"></span>

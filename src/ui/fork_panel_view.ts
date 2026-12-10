@@ -175,14 +175,19 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     root.querySelector("#operating-kind")!.textContent = receipt.playbook_count === 1 ? "Operating file" : "Operating files";
     root.querySelector("#identity-kind")!.textContent = receipt.identity_count === 1 ? "Identity file" : "Identity files";
     sourceName.textContent = receipt.base_name;
+    root.querySelector("#fork-name")!.textContent = receipt.client_name;
     sourceRevision.textContent = seed.slice(0, 7);
     sourceRevision.title = seed;
     forkRevision.textContent = receipt.fork_commit_sha.slice(0, 7);
     forkRevision.title = receipt.fork_commit_sha;
     playbookCount.textContent = String(receipt.playbook_count);
     const packFiles = countPackFiles(receipt);
+    const templateFiles = packFiles <= receipt.playbook_count ? receipt.playbook_count - packFiles : receipt.playbook_count;
+    root.querySelector("#operating-route")!.toggleAttribute("hidden", templateFiles === 0);
+    root.querySelector("#identity-route")!.toggleAttribute("hidden", receipt.identity_count === 0);
+    root.querySelector("#private-route")!.toggleAttribute("hidden", receipt.skipped_private_count === 0);
     playbookNote.textContent = packFiles > 0 && packFiles <= receipt.playbook_count
-      ? `${receipt.playbook_count - packFiles} from template + ${packFiles} from packs`
+      ? `${templateFiles} from template + ${packFiles} from packs`
       : base?.start === "blank" ? "Starter files" : "Instructions and workflows copied";
     identityCount.textContent = String(receipt.identity_count);
     identityNote.textContent = `Written for this ${base?.kind ?? "company"}`;
