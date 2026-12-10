@@ -43,6 +43,18 @@ authentication set to **None**.
    receipt, **Optional workflow packs** shows what's installed and **Open repository on
    GitHub** opens the destination repository.
 
+## Try the Consulting Engagement workflows
+
+These prompts use the bundled fictional Fernport workspace. The results cite
+workspace-relative paths from the sample and require no GitHub access.
+
+- “Use `draft_engagement_kickoff` to draft the Fernport kickoff.” Show the scope,
+  decision owner, working cadence, and questions to confirm at kickoff.
+- “Use `review_engagement_deliverable` to review Fernport’s first recommendation
+  draft.” Show the missing early signal and the acceptance criterion it comes from.
+- “Run the Fernport deliverable review on the revised draft.” Show the measurable
+  early signal and the result **ready for human review**.
+
 ## One-minute recording
 
 | Time | Show |

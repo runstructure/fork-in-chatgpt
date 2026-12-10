@@ -7,6 +7,7 @@ import { DEMO_REHEARSAL_FORK } from "./demo/fixtures.ts";
 import { handleDemoTrigger } from "./demo/trigger.ts";
 import { deliverBaseUpdates } from "./events/base_updates.ts";
 import { EventRegistry } from "./events/registry.ts";
+import { engagementExamples } from "./extensions/engagement_examples.ts";
 import { createForkPlugin, registerForkEvents } from "./extensions/fork_plugin.ts";
 import { isForkBaseRepo } from "./fork/bases.ts";
 import { createFork } from "./fork/fork.ts";
@@ -207,7 +208,7 @@ export function createHostedMcpApp(
       createStructureMcpServer({
         config,
         events,
-        extensions: [createForkPlugin(runtime), ...(options.extensions ?? [])],
+        extensions: [createForkPlugin(runtime), engagementExamples, ...(options.extensions ?? [])],
       }),
     {
       onerror: (err) => {

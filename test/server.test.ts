@@ -113,6 +113,7 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
         name: string;
         inputSchema: { properties: Record<string, unknown> };
         outputSchema?: object;
+        annotations?: Record<string, boolean>;
         _meta?: {
           ui?: { resourceUri?: string; visibility?: string[] };
           "openai/ui"?: { entrypoints?: Array<{ type: string }> };
@@ -120,8 +121,20 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
       }> };
     }).result.tools;
     assert.deepEqual(toolList.map((tool) => tool.name).sort(), [
-      "check", "explore.open", "fork", "genesis.open", "list_forkable", "propose", "status",
+      "check", "draft_engagement_kickoff", "explore.open", "fork", "genesis.open", "list_forkable",
+      "propose", "review_engagement_deliverable", "status",
     ]);
+    for (const [name, inputs] of [
+      ["draft_engagement_kickoff", []],
+      ["review_engagement_deliverable", ["revision"]],
+    ] as const) {
+      const tool = toolList.find((entry) => entry.name === name);
+      assert.ok(tool?.outputSchema);
+      assert.deepEqual(Object.keys(tool.inputSchema.properties), inputs);
+      assert.deepEqual(tool.annotations, {
+        readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+      });
+    }
     const forkTool = toolList.find((tool) => tool.name === "fork");
     assert.ok(forkTool?.outputSchema);
     assert.deepEqual(Object.keys(forkTool.inputSchema.properties), ["base_repo"]);
@@ -191,6 +204,91 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
     const iconRes = await fetch(`${baseUrl}/icon.svg`);
     assert.equal(iconRes.status, 200);
     assert.match(iconRes.headers.get("content-type") ?? "", /image\/svg\+xml/);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("Engagement examples use bundled workspace scope and acceptance criteria over MCP", async () => {
+  const { baseUrl, cleanup } = await startTestServer({ MCP_AUTH_TOKEN: "" });
+  const version = "2026-07-28";
+  const call = (name: string, args: Record<string, unknown> = {}) => mcpPost(baseUrl, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: {
+      name,
+      arguments: args,
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": {},
+      },
+    },
+  }, { "MCP-Protocol-Version": version, "Mcp-Method": "tools/call", "Mcp-Name": name });
+
+  try {
+    const kickoff = await call("draft_engagement_kickoff");
+    assert.equal(kickoff.status, 200);
+    const kickoffResult = (kickoff.json as {
+      result: {
+        content: Array<{ text: string }>;
+        structuredContent: { status: string; source: object; markdown: string };
+      };
+    }).result;
+    assert.equal(kickoffResult.structuredContent.status, "draft");
+    assert.deepEqual(kickoffResult.structuredContent.source, {
+      kind: "synthetic_workspace",
+      workspace: "Fernport order exceptions pilot",
+      paths: ["engagement/brief.md", "conventions.md", "engagement/change-control.md"],
+    });
+    assert.equal(kickoffResult.content[0].text, kickoffResult.structuredContent.markdown);
+    assert.match(kickoffResult.content[0].text, /Out of scope\nChanging production systems/);
+    assert.match(kickoffResult.content[0].text, /Working cadence\n.*twice a week/);
+    assert.match(kickoffResult.content[0].text, /Escalation\nSend Mira .*Record her decision/);
+    assert.match(kickoffResult.content[0].text, /Confirm at kickoff\nConfirm the approved evidence location/);
+
+    const review = async (args?: Record<string, unknown>) => {
+      const response = await call("review_engagement_deliverable", args);
+      assert.equal(response.status, 200);
+      return (response.json as {
+        result: {
+          content: Array<{ text: string }>;
+          structuredContent: {
+            status: string;
+            revision: string;
+            source: { paths: string[] };
+            checks: Array<{ criterion: string; status: string; requirement: string; excerpt?: string }>;
+          };
+        };
+      }).result;
+    };
+
+    const { content, structuredContent: firstDraft } = await review();
+    assert.equal(firstDraft.revision, "first-draft");
+    assert.equal(firstDraft.status, "gaps_found");
+    assert.match(content[0].text, /\*\*Early signal\*\* is missing\. Define a measurable first-week indicator/);
+    assert.deepEqual(firstDraft.source.paths, ["deliverables/recommendation.md", "deliverables/recommendation-draft.md"]);
+    assert.deepEqual(firstDraft.checks.map(({ criterion, status }) => [criterion, status]), [
+      ["Decision and owner", "present_for_review"],
+      ["Options and tradeoffs", "present_for_review"],
+      ["Early signal", "missing"],
+      ["Evidence references", "present_for_review"],
+    ]);
+
+    const { structuredContent: revised } = await review({ revision: "revised" });
+    assert.equal(revised.status, "ready_for_human_review");
+    assert.equal(revised.checks.length, firstDraft.checks.length);
+    assert.ok(revised.checks.every(({ status }) => status === "present_for_review"));
+    const signal = revised.checks.find(({ criterion }) => criterion === "Early signal");
+    assert.match(signal?.requirement ?? "", /measurable first-week indicator/);
+    assert.match(signal?.excerpt ?? "", /five of six simulated exceptions/);
+
+    for (const name of ["draft_engagement_kickoff", "review_engagement_deliverable"]) {
+      const invalid = await call(name, { repo: "example/private", path: "records/notes.md" });
+      const response = invalid.json as { error?: object; result?: { isError?: boolean; structuredContent?: object } };
+      assert.ok(response.error || response.result?.isError);
+      assert.equal(response.result?.structuredContent, undefined);
+    }
   } finally {
     await cleanup();
   }
