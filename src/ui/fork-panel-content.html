@@ -1,10 +1,11 @@
-<header class="flow" aria-live="polite">
+<header id="fork-header" class="flow" aria-live="polite">
   <h1 id="fork-title" tabindex="-1">Fork receipt</h1>
   <p id="fork-message" class="muted">Waiting for the fork result…</p>
 </header>
 <div id="fork-receipt" class="stack" hidden>
   <div class="row fork-actions">
     <a id="fork-repo" class="action primary" target="_blank" rel="noopener noreferrer">Open repository on GitHub</a>
+    <button id="check-fork-update" type="button" class="action" aria-controls="update-card" disabled>Check for updates</button>
     <a id="fork-commit" class="commit-link" target="_blank" rel="noopener noreferrer"></a>
   </div>
   <p id="link-status" class="error" role="status"></p>
@@ -45,6 +46,10 @@
     </article>
   </template>
 </div>
+<section id="update-card" class="stack" aria-labelledby="update-title" hidden>
+  <button id="back-from-update" type="button" class="action text-action">Back to fork receipt</button>
+  <!-- update-card-content -->
+</section>
 <div id="preview-summary" class="flow" hidden>
   <p id="preview-owner"></p>
   <p id="preview-about"></p>

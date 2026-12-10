@@ -344,3 +344,50 @@ test("a moved fork requires another approval using the visible revisions", async
   assert.deepEqual(writes[1], { fork_repo: forkRepo, expected_base_sha: baseSha, expected_fork_sha: movedForkSha });
   await frame.getByText(/0 upstream record files added/).waitFor();
 });
+
+test("the gallery receipt opens an upstream review and ledger in the same pane", async (t) => {
+  const writes = [];
+  const destination = "d".repeat(40);
+  const fixture = await startFixture(t, {
+    async createFork() { return { receipt, reused: false }; },
+    async getUpdate(_config, repo) {
+      assert.equal(repo, forkRepo);
+      return {
+        ...source, fork_repo: repo, fork_sha: forkSha, up_to_date: false,
+        changed_runs_files: [{ path: routine, change: "modified", disposition: "apply", diff_lines: ["+ Lead with one number."] }],
+      };
+    },
+    async applyUpdate(_config, approval) {
+      writes.push(approval);
+      return {
+        status: "applied", up_to_date: false, message: "Applied the approved update.",
+        ledger: {
+          ...source, fork_repo: forkRepo, fork_commit_sha: destination,
+          applied_files: [routine], skipped_local_edits: [], upstream_records_added: 0, check_errors: 0,
+        },
+      };
+    },
+  });
+  const { frame, calls, messages } = await openCard(t, fixture, "list_forkable", {});
+  await frame.getByRole("button", { name: "Use Bright Smile Dental template" }).click();
+  await frame.getByRole("button", { name: "Review details", exact: true }).click();
+  await frame.getByRole("button", { name: "Create fork" }).click();
+  const check = frame.getByRole("button", { name: "Check for updates" });
+  await check.click();
+  const back = frame.getByRole("button", { name: "Back to fork receipt" });
+  await frame.getByRole("heading", { name: "Review upstream update" }).waitFor();
+  assert.deepEqual(writes, []);
+  assert.equal(await check.count(), 0);
+  await back.click();
+  await check.click();
+  for (const sha of [baseSha, forkSha]) await frame.getByText(sha, { exact: true }).waitFor();
+  await frame.getByText("+ Lead with one number.", { exact: true }).waitFor();
+  assert.deepEqual(writes, []);
+  await frame.getByRole("button", { name: "Take the update" }).click();
+  await frame.getByRole("heading", { name: "Destination commit ledger" }).waitFor();
+  assert.deepEqual(writes, [{ fork_repo: forkRepo, expected_base_sha: baseSha, expected_fork_sha: forkSha }]);
+  assert.equal(await frame.locator("#destination-commit").getAttribute("href"), `https://github.com/${forkRepo}/commit/${destination}`);
+  await frame.getByText(/0 upstream record files added/).waitFor();
+  assert.deepEqual(calls.map(({ name }) => name), ["fork", "get_update", "get_update", "apply_update"]);
+  assert.deepEqual(messages, []);
+});

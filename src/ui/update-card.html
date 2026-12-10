@@ -9,56 +9,7 @@
   <body>
     <div class="app-frame">
       <main id="update-card" class="surface">
-        <header class="flow">
-          <h1 id="update-title" tabindex="-1">Upstream update</h1>
-          <p id="update-status" class="muted" role="status">Waiting for the update diff…</p>
-        </header>
-        <section id="review" class="stack" aria-label="Review upstream changes" hidden>
-          <p id="update-source"></p>
-          <div class="row">
-            <span id="excluded-records" class="badge"></span>
-            <span id="update-notifications" class="badge" hidden></span>
-          </div>
-          <div id="review-files" class="stack"></div>
-          <dl id="review-revisions" class="flow muted" aria-label="Revisions for approval" hidden>
-            <div><dt>Base revision</dt><dd><code id="review-base-sha" class="mono"></code></dd></div>
-            <div><dt>Fork revision</dt><dd><code id="review-fork-sha" class="mono"></code></dd></div>
-          </dl>
-          <div id="review-actions" class="row" hidden>
-            <button id="apply-update" class="action primary" type="button" disabled>
-              <span id="apply-spinner" aria-hidden="true" hidden></span>
-              <span id="apply-label">Take the update</span>
-            </button>
-            <button id="dismiss-update" class="action" type="button" disabled>Not now</button>
-          </div>
-        </section>
-        <button id="refresh-update" class="action" type="button" hidden disabled>Refresh update</button>
-        <section id="ledger" class="stack ledger" aria-label="Commit details" hidden>
-          <div class="row">
-            <a id="destination-commit" target="_blank" rel="noopener noreferrer"></a>
-            <span id="ledger-checks" class="badge"></span>
-          </div>
-          <div class="flow">
-            <p id="ledger-source"></p>
-            <div class="row">
-              <a id="source-commit" target="_blank" rel="noopener noreferrer"></a>
-              <a id="source-compare" target="_blank" rel="noopener noreferrer">Compare upstream commits</a>
-            </div>
-          </div>
-          <div class="flow">
-            <h2>Applied files</h2>
-            <ul id="applied-files"></ul>
-            <p id="no-applied-files" class="muted" hidden>No operating files needed changes.</p>
-          </div>
-          <div id="skipped-group" class="flow" hidden>
-            <h2>Local edits kept</h2>
-            <p class="muted">These files changed in this fork and were skipped.</p>
-            <ul id="skipped-files"></ul>
-          </div>
-          <p id="ledger-records"></p>
-          <p id="ledger-notifications" hidden></p>
-        </section>
-        <p id="link-status" class="error" role="status"></p>
+        <!-- update-card-content -->
       </main>
     </div>
     <!-- app-script -->

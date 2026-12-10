@@ -16,6 +16,7 @@ import {
 } from "../fork/types.ts";
 import { handleCardLinks } from "./card_links.ts";
 import { countPackFiles, readPackResult } from "./pack_receipt.ts";
+import { mountUpdateCard } from "./update_card_view.ts";
 
 const forkTitles = {
   preview: "Fork preview",
@@ -31,6 +32,7 @@ const confirmationSchema = z.strictObject({
 type Confirmation = z.infer<typeof confirmationSchema>;
 
 export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true } = {}) {
+  const forkHeader = root.querySelector<HTMLElement>("#fork-header")!;
   const forkTitle = root.querySelector<HTMLHeadingElement>("#fork-title")!;
   const forkMessage = root.querySelector<HTMLParagraphElement>("#fork-message")!;
   const receiptPanel = root.querySelector<HTMLDivElement>("#fork-receipt")!;
@@ -47,6 +49,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const repoLink = root.querySelector<HTMLAnchorElement>("#fork-repo")!;
   const commitLink = root.querySelector<HTMLAnchorElement>("#fork-commit")!;
   const linkStatus = root.querySelector<HTMLParagraphElement>("#link-status")!;
+  const checkForUpdates = root.querySelector<HTMLButtonElement>("#check-fork-update")!;
+  const updateCard = root.querySelector<HTMLElement>("#update-card")!;
+  const backFromUpdate = root.querySelector<HTMLButtonElement>("#back-from-update")!;
+  const update = mountUpdateCard(app, updateCard);
   const reviewDetails = root.querySelector<HTMLButtonElement>("#review-client-details")!;
   const previewDetails = root.querySelector<HTMLDetailsElement>("#preview-details")!;
   const formLabel = root.querySelector<HTMLElement>("#form-label")!;
@@ -99,6 +105,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   }
 
   function syncPackButtons() {
+    checkForUpdates.disabled = !connected || Boolean(installingPack) || !currentReceipt;
     for (const { pack, button, installedStatus } of packOptions) {
       const installed = currentReceipt?.pack_ids.includes(pack.id) ?? false;
       button.hidden = installed;
@@ -173,7 +180,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   }
 
   function receiveInput() {
-    if (!previewDetails.hidden || !confirmDetails.hidden || !receiptPanel.hidden) return;
+    if (!updateCard.hidden || !previewDetails.hidden || !confirmDetails.hidden || !receiptPanel.hidden) return;
     forkTitle.textContent = "Fork receipt";
     forkMessage.textContent = "Waiting for the fork result…";
   }
@@ -182,7 +189,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     { structuredContent, isError, _meta }: Awaited<ReturnType<App["callServerTool"]>>,
     showForm = false,
   ) {
-    if (submitting || stagedAnswers || renderPackResult(structuredContent, isError) || !receiptPanel.hidden) return;
+    if (!updateCard.hidden || submitting || stagedAnswers || renderPackResult(structuredContent, isError) || !receiptPanel.hidden) return;
 
     const parsed = forkOutputSchema.safeParse(structuredContent);
     if (!parsed.success || (parsed.data.status === "forked" && (isError || !parsed.data.receipt))) {
@@ -210,7 +217,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   }
 
   function receiveCancellation() {
-    if (openingDetails || submitting || !receiptPanel.hidden || confirmation) return;
+    if (!updateCard.hidden || openingDetails || submitting || !receiptPanel.hidden || confirmation) return;
     renderResult({ status: "cancelled", message: "The native form closed. Select Review client details to continue here." });
   }
 
@@ -239,6 +246,24 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       syncPackButtons();
     }
   }
+
+  checkForUpdates.addEventListener("click", () => {
+    if (!currentReceipt || receiptPanel.hidden || checkForUpdates.disabled) return;
+    forkHeader.hidden = true;
+    receiptPanel.hidden = true;
+    if (navigation) navigation.hidden = true;
+    updateCard.hidden = false;
+    update.open(currentReceipt.fork_repo);
+  });
+
+  backFromUpdate.addEventListener("click", () => {
+    if (backFromUpdate.disabled || updateCard.hidden) return;
+    updateCard.hidden = true;
+    forkHeader.hidden = false;
+    receiptPanel.hidden = false;
+    if (navigation) navigation.hidden = false;
+    checkForUpdates.focus();
+  });
 
   for (const [name, value] of Object.entries(forkAnswerDefaults)) {
     const field = previewForm.elements.namedItem(name);
@@ -363,7 +388,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
   });
 
-  handleCardLinks(app, linkStatus, root);
+  handleCardLinks(app, linkStatus, receiptPanel);
 
   function showClientDetails(prepared: Confirmation) {
     renderResult({ status: "preview", message: "Review the prefilled client details." }, prepared);
@@ -407,6 +432,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function connectionReady() {
     connected = true;
+    update.connectionReady();
     reviewDetails.disabled = false;
     syncPackButtons();
     listButton.disabled = !showCatalog;
