@@ -7,7 +7,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    "assets/icon.svg",
+    "assets/icon.png",
+    "assets/icon-dark.png",
     "mcp.json",
     "plugin.json",
     "skills/structure-fork/SKILL.md",
