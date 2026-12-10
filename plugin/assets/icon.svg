@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+  <style>
+    .primary { stroke: #0d1a30; }
+    @media (prefers-color-scheme: dark) { .primary { stroke: #f4f8ff; } }
+  </style>
+  <line x1="4" y1="22" x2="22" y2="4" stroke="#e02a3d" stroke-width="3.4"/>
+  <line class="primary" x1="11" y1="27" x2="28" y2="10" stroke-width="3.4"/>
+</svg>

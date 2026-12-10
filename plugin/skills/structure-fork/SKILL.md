@@ -1,0 +1,13 @@
+---
+name: structure-fork
+description: Use to browse or fork Structure company playbooks, review upstream routine changes, or respond to a base.updated event in Dot.
+---
+
+# Structure Fork
+
+- For Company Explore, direct the user to Structure in the sidebar. In chat, call `list_forkable` and use a returned forkable `base_repo`. `explore.open` is the app-only entrypoint.
+- When the user chooses a playbook and asks to fork it, call `fork` with that `base_repo`. Let the user submit the client details in the form. Report the actual result, including the destination repository and founding commit when the result confirms creation. Treat previews and cancellations as such.
+- While setting up Dot, use the host’s event subscription flow for `base.updated` with the exact `base_repo` and `fork_repo` from the fork receipt. Report watching status only after the host confirms the subscription.
+- When `base.updated` arrives, call `get_update` for the event’s exact `fork_repo`. For a manual check, use the fork the user selected. Use the live `get_update` result text to give one sentence on what the shareable change would do for this fork. Include any local-edit skips. If the result has no actionable change, report its status.
+- Before calling `apply_update`, present the changes and the upstream `base_sha` and destination `fork_sha` from that preview. Wait for explicit approval tied to that exact fork and SHA pair, through the card’s approval action or in chat. Pass the approved values as `expected_base_sha` and `expected_fork_sha`. If either SHA moved, show the refreshed preview and get fresh approval. A decline ends the update.
+- After applying, use the returned ledger to report the actual destination commit, applied routines, local-edit skips, and count of upstream records added. Refer to excluded records by aggregate count only. Keep summaries and judgments to shareable result text and paths.
