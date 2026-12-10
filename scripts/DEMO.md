@@ -58,8 +58,8 @@ workspace-relative paths from the sample and require no GitHub access.
 
 ## One-minute recording
 
-Use the existing **Structure Demo QA** connection in ChatGPT Work. Open
-**Company Explore** from the sidebar or select **@Structure Demo QA** and send
+Use the private **Structure** plugin in ChatGPT Work. Open **Company Explore**
+from the sidebar or select **@Structure** and send
 “Show me the company and project templates I can start with.” Keep the gallery,
 creation, and update clips in that order and trim loading time between actions.
 
