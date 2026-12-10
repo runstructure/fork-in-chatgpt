@@ -126,7 +126,9 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
     assert.ok(forkTool?.outputSchema);
     assert.deepEqual(Object.keys(forkTool.inputSchema.properties), ["base_repo"]);
     assert.equal(forkTool._meta?.ui?.resourceUri, "ui://structure/fork-panel");
-    assert.ok(toolList.find((tool) => tool.name === "list_forkable")?.outputSchema);
+    const listTool = toolList.find((tool) => tool.name === "list_forkable");
+    assert.ok(listTool?.outputSchema);
+    assert.deepEqual(listTool._meta?.ui, { resourceUri: "ui://structure/explore" });
     const exploreTool = toolList.find((tool) => tool.name === "explore.open");
     assert.ok(exploreTool?.outputSchema);
     assert.deepEqual(exploreTool._meta?.ui, { resourceUri: "ui://structure/explore", visibility: ["app"] });
@@ -145,6 +147,14 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
       ["Sundial", "preview", undefined],
       ["Alder Advisory", "preview", undefined],
     ]);
+    const catalog = await mcpPost(baseUrl, {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "list_forkable", arguments: {} },
+    });
+    assert.equal(catalog.status, 200);
+    assert.deepEqual((catalog.json as { result: unknown }).result, (explore.json as { result: unknown }).result);
 
     const events = await mcpPost(baseUrl, {
       jsonrpc: "2.0",

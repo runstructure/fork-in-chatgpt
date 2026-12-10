@@ -242,12 +242,13 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
         },
       }, listCatalog);
 
-      server.registerTool("list_forkable", {
+      registerAppTool(server, "list_forkable", {
         title: "List forkable companies",
-        description: "List available company playbooks and their playbook, identity, and private record counts.",
+        description: "Open Company Explore in chat and list available company playbooks with their playbook, identity, and private record counts.",
         inputSchema: listForkableInputSchema,
         outputSchema: listForkableOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        _meta: { ui: { resourceUri: EXPLORE_URI } },
       }, listCatalog);
 
       registerAppTool(server, "fork", {

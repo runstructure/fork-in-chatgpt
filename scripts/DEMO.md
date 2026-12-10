@@ -5,8 +5,9 @@
 From the repository root, run `python3 scripts/build-plugin.py`. Import
 `dist/structure-fork.zip` as a private plugin in ChatGPT. Its development
 connection is Streamable HTTP at `https://mcp.runstructure.com/mcp` with
-authentication set to **None**. Start with “Show me the company playbooks I can
-fork.” Open Structure from the sidebar when Company Explore is available.
+authentication set to **None**. Open **Company Explore** from the sidebar, or
+choose **Try now** on the plugin page and send “Show me the company playbooks I
+can fork.” Both open the gallery with the **Fork** action on Bright Smile Dental.
 
 ## One-tap mixed commit
 
