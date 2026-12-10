@@ -5,76 +5,77 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Fork receipt</title>
     <!-- app-styles -->
-    <style>
-      body { padding: 12px; }
-      main.card { padding: 16px; }
-      #fork-message:not(:empty), #catalog-status:not(:empty) { margin-block-start: 6px; }
-      ul { margin: 0; padding-inline-start: 1.25em; }
-      li { margin-block-start: 8px; }
-      #preview-details { margin-block-start: 12px; }
-      #preview-details summary { cursor: pointer; font-weight: 600; }
-      #preview-form {
-        display: grid;
-        gap: 10px;
-        margin-block-start: 12px;
-        max-inline-size: 36rem;
-      }
-      #preview-form label { display: grid; gap: 4px; }
-      #preview-form :is(input, textarea) {
-        font: inherit;
-        color: var(--foreground);
-        background: var(--background);
-        border: 1px solid var(--input);
-        border-radius: 6px;
-        padding: 7px 10px;
-      }
-      #preview-form .btn { justify-self: start; }
-      #preview-summary p { margin-block-start: 6px; }
-      .catalog {
-        margin-block-start: 12px;
-        padding-block-start: 12px;
-        border-block-start: 1px solid var(--border);
-      }
-      .catalog button { min-block-size: 36px; padding-inline: 12px; }
-    </style>
   </head>
   <body>
-    <main class="card">
-      <section aria-live="polite">
-        <h1 id="fork-title">Fork receipt</h1>
-        <p id="fork-message">Waiting for the fork result…</p>
-        <div id="preview-summary" hidden>
+    <div class="app-frame">
+      <main class="surface">
+        <header class="flow" aria-live="polite">
+          <h1 id="fork-title" tabindex="-1">Fork receipt</h1>
+          <p id="fork-message" class="muted">Waiting for the fork result…</p>
+        </header>
+        <div id="fork-receipt" class="stack" hidden>
+          <div class="row">
+            <span id="check-status" class="badge"></span>
+            <span id="names-status" class="badge"></span>
+          </div>
+          <dl class="receipt-bands" aria-label="Fork file counts">
+            <div class="receipt-band playbook">
+              <dt>Came with you</dt>
+              <dd id="playbook-count" class="figure"></dd>
+              <dd class="band-note">Playbook files copied</dd>
+            </div>
+            <div class="receipt-band identity">
+              <dt>Yours to write</dt>
+              <dd id="identity-count" class="figure"></dd>
+              <dd class="band-note">Identity files rewritten</dd>
+            </div>
+            <div class="receipt-band private">
+              <dt>Stayed behind</dt>
+              <dd id="private-count" class="figure"></dd>
+              <dd class="band-note">Private records excluded</dd>
+            </div>
+          </dl>
+          <div class="row">
+            <a id="fork-repo" target="_blank" rel="noopener noreferrer"></a>
+            <a id="fork-commit" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <p id="link-status" class="error" role="status"></p>
+        </div>
+        <div id="preview-summary" class="flow" hidden>
           <p id="preview-owner"></p>
           <p id="preview-about"></p>
         </div>
-      </section>
-      <details id="preview-details" hidden>
-        <summary>Open preview form</summary>
-        <form id="preview-form">
-          <label>
-            New client name
-            <input name="client_name" maxlength="100" required>
-          </label>
-          <label>
-            Owner and voice
-            <input name="owner_and_voice" maxlength="240" required>
-          </label>
-          <label>
-            What does the company do?
-            <textarea name="about" rows="3" maxlength="1200" required></textarea>
-          </label>
-          <button type="submit" class="btn cursor-interaction">Preview fork</button>
-          <p id="preview-error" role="status" hidden></p>
-        </form>
-      </details>
-      <section class="catalog" aria-label="Forkable companies">
-        <button id="list-forkable" class="btn cursor-interaction" type="button" disabled>
-          List forkable companies
-        </button>
-        <p id="catalog-status" role="status"></p>
-        <ul id="catalog-entries"></ul>
-      </section>
-    </main>
+        <details id="preview-details" hidden>
+          <summary id="form-label">Open preview form</summary>
+          <form id="preview-form">
+            <fieldset id="form-fields" class="stack">
+              <legend class="sr-only">Client details</legend>
+              <label>
+                New client name
+                <input name="client_name" maxlength="100" required>
+              </label>
+              <label>
+                Owner and voice
+                <input name="owner_and_voice" maxlength="240" required>
+              </label>
+              <label>
+                What does the company do?
+                <textarea name="about" rows="3" maxlength="1200" required></textarea>
+              </label>
+              <button id="submit-fork" type="submit" class="action primary">Preview fork</button>
+            </fieldset>
+            <p id="preview-error" class="error" role="status"></p>
+          </form>
+        </details>
+        <section id="catalog" class="stack catalog" aria-label="Forkable companies">
+          <button id="list-forkable" class="action" type="button" disabled>
+            List forkable companies
+          </button>
+          <p id="catalog-status" role="status"></p>
+          <ul id="catalog-entries" hidden></ul>
+        </section>
+      </main>
+    </div>
     <!-- app-script -->
   </body>
 </html>

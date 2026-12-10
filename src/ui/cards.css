@@ -1,0 +1,89 @@
+:root, :root[data-theme] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* The host may reset body padding. Keep the inset inside the app. */
+.app-frame {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px;
+  font: 400 15px/1.45 system-ui, sans-serif;
+  color: #0f172a;
+  color-scheme: light;
+}
+
+.app-frame *, .app-frame *::before, .app-frame *::after { box-sizing: border-box; }
+.app-frame [hidden] { display: none; }
+.surface {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.stack { display: grid; gap: 10px; min-inline-size: 0; }
+.flow { display: grid; gap: 6px; min-inline-size: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.surface :is(h1, h2, p, pre, ul, dl, dd) { margin: 0; }
+.surface h1 { font: 800 21px/1.2 system-ui, sans-serif; letter-spacing: -0.02em; }
+.surface h2 { font: 750 16px/1.3 system-ui, sans-serif; }
+.muted { color: #475569; }
+.error { color: #9f1239; }
+.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.9em; }
+.surface ul { padding-inline-start: 1.25em; }
+.surface li + li { margin-block-start: 4px; }
+.surface a { color: #1d4ed8; font-weight: 650; text-underline-offset: 2px; }
+.surface :is(a, button, input, textarea, summary):focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.action {
+  justify-self: start;
+  min-block-size: 38px;
+  padding: 8px 13px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action:hover { background: #f1f5f9; }
+.action.primary { background: #1d4ed8; border-color: #1d4ed8; color: #ffffff; }
+.action.primary:hover { background: #1e40af; }
+.action:disabled { opacity: 0.65; cursor: default; }
+.action:disabled:hover { background: #ffffff; }
+.action.primary:disabled:hover { background: #1d4ed8; }
+
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f1f5f9;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.badge.verified { border-color: #86efac; background: #dcfce7; color: #166534; }
+.badge.attention { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+.surface [role="status"]:empty { display: none; }
+.surface [tabindex="-1"]:focus { outline: none; }
+
+@media (max-width: 480px) {
+  .surface { padding: 12px; gap: 12px; }
+}
