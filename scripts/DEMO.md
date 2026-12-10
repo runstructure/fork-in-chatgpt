@@ -58,18 +58,35 @@ workspace-relative paths from the sample and require no GitHub access.
 
 ## One-minute recording
 
-| Time | Show |
-| --- | --- |
-| 0:00–0:10 | Open Company Explore and point to Bright Smile Dental’s three file counts. Explain how a company template carries its operating files into a fork while leaving private records behind. |
-| 0:10–0:25 | Select **Review details** for Maple Vet, show the GitHub destination, and click **Create private repo on GitHub**. Hold on the repository, branch, commit, and the three counts. |
-| 0:25–0:48 | After the rehearsal push, ask Structure to show the Maple Vet upstream diff. Show the weekly routine change, the excluded-record count, and both revisions before approving. |
-| 0:48–1:00 | Show the destination ledger with one routine applied and zero upstream record files added. Credit Codex for building and testing the fork card. |
+Use the existing **Structure Demo QA** connection in ChatGPT Work. Open
+**Company Explore** from the sidebar or select **@Structure Demo QA** and send
+“Show me the company and project templates I can start with.” Keep the gallery,
+creation, and update clips in that order and trim loading time between actions.
 
-The Structure compiler, hosted MCP baseline tagged `pre-hackathon`, generic
-event plumbing, and synthetic fixtures predate the build window. We built the
-typed fork and update engine, ChatGPT app surfaces, optional workflow packs, and filtered
-upstream event integration during the hackathon. Describe the recorded upstream
-sync as on-demand.
+Use **Bright Smile Dental → Use template** with these fictional details:
+
+- **New client name** · Juniper Vet
+- **Owner and voice** · Dr. Avery Chen · Calm, direct, kind
+- **What does the company do?** · A small animal clinic serving families in Tacoma.
+
+Bright Smile’s `main` already has the rehearsal update. A fresh fork starts at
+`seed-v1`, so **Check for updates** immediately has the weekly routine change to
+review. Follow the repo name in the receipt if Structure adds a suffix. On a
+second take after approving the update, use a new fictional clinic name for a
+fresh fork. If approval latency is too long, end on the live diff and both pinned
+revisions and skip the sentence about the applied result.
+
+| Time | Show | Say |
+| --- | --- | --- |
+| 0:00–0:09 | Open Company Explore inside Work. | Structure makes the way a company works forkable. Agents get a Git workspace with the roles, routines, and instructions they need. |
+| 0:09–0:17 | Show company and project templates, then select Bright Smile Dental. | In ChatGPT, I can discover a company to fork or start a project from a template, like a consulting engagement. |
+| 0:17–0:29 | Show Juniper Vet’s details, the private `runstructure` destination, and **Create private repo on GitHub**. | I’m using Bright Smile’s setup for a new client, Juniper Vet. I review the details and create a private GitHub repo right here. |
+| 0:29–0:41 | Hold on the `28 / 5 / 6` receipt and the real branch and commit. Show `AGENTS.md` under the repository’s starting files. | Twenty-eight operating files came over, five identity files were written for Juniper, and six private records stayed behind. Here’s the first Git commit. |
+| 0:41–0:54 | Click **Check for updates**, hold on the change and both revisions, then click **Take the update** and show the ledger. | When Bright Smile improves a routine, I can review what Juniper would receive. I approve one change. The ledger confirms zero private records were added. |
+| 0:54–1:00 | Hold on the destination commit. | We built the ChatGPT flow with Codex today, using Structure’s existing compiler. |
+
+Use the on-demand update for this take. Check playback for a 60-second runtime,
+readable repo and commit, and a visible approval before the ledger.
 
 ## One-tap mixed commit
 
