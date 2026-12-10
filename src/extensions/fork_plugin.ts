@@ -28,6 +28,7 @@ import {
   installPackOutputSchema,
   listForkableInputSchema,
   listForkableOutputSchema,
+  type ForkAnswers,
   type ForkOutput,
   type ListForkableOutput,
 } from "../fork/types.ts";
@@ -158,17 +159,24 @@ function forkResult(result: ForkOutput, confirmation?: { url: string; token: str
   };
 }
 
-function forkPreview(confirmation?: { url: string; token: string }, requiresReview = false) {
+function forkPreview(confirmation?: { url: string; token: string }, requiresReview = false, answers?: ForkAnswers) {
   const result = forkResult({
     status: "preview",
-    client_name: forkAnswerDefaults.client_name,
+    client_name: answers?.client_name ?? forkAnswerDefaults.client_name,
     message: requiresReview
       ? "Select Review client details in the fork card to continue setup."
       : confirmation
-        ? "The prefilled client details are ready in the fork card. Review them before selecting Create fork."
+        ? "The prefilled client details are ready. Review them in the fork card before creating the repository."
         : "The prefilled client details are ready to preview in the fork card.",
   }, confirmation);
-  return requiresReview ? { ...result, _meta: { ...result._meta, reviewClientDetails: true } } : result;
+  return requiresReview || answers ? {
+    ...result,
+    _meta: {
+      ...result._meta,
+      ...(requiresReview && { reviewClientDetails: true }),
+      ...(answers && { forkFormAnswers: answers }),
+    },
+  } : result;
 }
 
 const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> => async (
@@ -235,13 +243,8 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     if (confirmation) return forkPreview(confirmation, true);
     return forkResult({ status: "cancelled", message: "Fork cancelled." });
   }
-  if (runtime) return forkResult(await runtime.fork(submission.data.content));
-  const { client_name } = submission.data.content;
-  return forkResult({
-    status: "preview",
-    client_name,
-    message: `Fork preview for ${client_name}. No repository was created.`,
-  });
+  // Native Continue only collects details. The card owns the final write action.
+  return forkPreview(runtime?.issueConfirmation(), false, submission.data.content);
 };
 
 function registerPanel(server: McpServer, name: string, title: string, uri: string, connectOrigin?: string) {

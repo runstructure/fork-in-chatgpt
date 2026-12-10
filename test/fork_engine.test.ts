@@ -222,14 +222,16 @@ test("fork and updates isolate history, route only approved content, and preserv
   assert.equal(requests.some((request) => request.startsWith("POST ")), false);
 
   await assert.rejects(createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), /^Error: Could not create the demo fork\.$/);
-  const receipt = forkReceiptSchema.parse(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults));
+  const created = await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults);
+  assert.equal(created.reused, false);
+  const receipt = forkReceiptSchema.parse(created.receipt);
   assert.equal(receipt.fork_repo, "runstructure/maple-vet-2");
   assert.equal(receipt.playbook_count, 5);
   assert.equal(receipt.identity_count, 5);
   assert.equal(receipt.skipped_private_count, 4);
   assert.deepEqual(receipt.still_mentions_original, ["routines/mention.md"]);
   assert.equal(requests.filter((request) => request.startsWith("POST ")).length, 1);
-  assert.equal((await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults)).fork_commit_sha, receipt.fork_commit_sha);
+  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), { receipt, reused: true });
   assert.throws(() => git(collision, "rev-parse", "--verify", "HEAD"));
   const destination = remote(receipt.fork_repo);
   assert.equal(git(destination, "rev-list", "--count", "main").trim(), "1");

@@ -221,7 +221,7 @@ test("GTM installs are pinned, checked, and safe to replay", async (t) => {
   const current = (await installPack(config, packRequest(maple))).receipt;
   assert.equal(current.fork_commit_sha, newHead);
   assert.deepEqual(current.still_mentions_original, ["routines/bright-smile-reference.md"]);
-  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), current);
+  assert.deepEqual(await createFork(config, DEMO_BASE_REPO, forkAnswerDefaults), { receipt: current, reused: true });
   assert.equal(tip(maple), newHead);
 
   await write(oakLocal, localRoutine, routine("Concurrent work on the default branch."));

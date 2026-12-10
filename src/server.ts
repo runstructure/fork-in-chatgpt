@@ -297,7 +297,7 @@ export function createHostedMcpApp(
         const body: unknown = JSON.parse((await readRawBody(req, 8192)).toString("utf8"));
         const parsed = forkConfirmationInput.safeParse(body);
         if (!parsed.success) {
-          sendJson(res, 400, { status: "unavailable", message: "Enter all three fork details." });
+          sendJson(res, 400, { status: "unavailable", message: "Reopen the fork card, review the client details, and select Create fork." });
           return;
         }
         const pending = runtime.confirm(parsed.data.token, parsed.data.answers);

@@ -552,19 +552,22 @@ test("the app confirmation is private to the UI and creates one fork on explicit
       assert.equal(repo, DEMO_BASE_REPO);
       assert.deepEqual(answers, forkAnswerDefaults);
       return {
-        base_repo: repo,
-        base_name: "Bright Smile Dental",
-        base_sha: "a".repeat(40),
-        fork_repo: "runstructure/maple-vet",
-        fork_url: "https://github.com/runstructure/maple-vet",
-        fork_commit_sha: "b".repeat(40),
-        client_name: answers.client_name,
-        playbook_count: 28,
-        identity_count: 5,
-        skipped_private_count: 6,
-        still_mentions_original: [],
-        check_errors: 0,
-        pack_ids: [],
+        reused: writes > 1,
+        receipt: {
+          base_repo: repo,
+          base_name: "Bright Smile Dental",
+          base_sha: "a".repeat(40),
+          fork_repo: "runstructure/maple-vet",
+          fork_url: "https://github.com/runstructure/maple-vet",
+          fork_commit_sha: "b".repeat(40),
+          client_name: answers.client_name,
+          playbook_count: 28,
+          identity_count: 5,
+          skipped_private_count: 6,
+          still_mentions_original: [],
+          check_errors: 0,
+          pack_ids: [],
+        },
       };
     },
   });
@@ -592,7 +595,11 @@ test("the app confirmation is private to the UI and creates one fork on explicit
   type PreviewResult = {
     result: {
       structuredContent: Record<string, unknown>;
-      _meta: { forkConfirmation: { token: string; url: string }; reviewClientDetails?: boolean };
+      _meta: {
+        forkConfirmation: { token: string; url: string };
+        reviewClientDetails?: boolean;
+        forkFormAnswers?: typeof forkAnswerDefaults;
+      };
       content: Array<{ text: string }>;
     };
   };
@@ -621,11 +628,21 @@ test("the app confirmation is private to the UI and creates one fork on explicit
     assert.doesNotMatch(JSON.stringify([result.structuredContent, result.content]), new RegExp(token));
     assert.equal(writes, 0);
 
-    const confirm = (key: string, answers = forkAnswerDefaults) => fetch(`${baseUrl}/fork/confirm`, {
+    const nativeAnswers = { ...forkAnswerDefaults, owner_and_voice: "Native form test answer" };
+    const accepted = await callFork(4, { inputResponses: { fork_answers: { action: "accept", content: nativeAnswers } } });
+    const nativePreview = (accepted.json as PreviewResult).result;
+    assert.equal(nativePreview.structuredContent.status, "preview");
+    assert.deepEqual(nativePreview._meta.forkFormAnswers, nativeAnswers);
+    assert.doesNotMatch(JSON.stringify([nativePreview.structuredContent, nativePreview.content]), /Native form test answer/);
+    assert.equal(writes, 0);
+
+    const submit = (body: object) => fetch(`${baseUrl}/fork/confirm`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: "null" },
-      body: JSON.stringify({ token: key, answers }),
+      body: JSON.stringify(body),
     });
+    const confirm = (key: string, answers = forkAnswerDefaults) => submit({ intent: "create-fork", token: key, answers });
+    assert.equal((await submit({ token, answers: forkAnswerDefaults })).status, 400);
     assert.equal((await confirm("a".repeat(43))).status, 409);
     assert.equal(writes, 0);
 
@@ -633,12 +650,16 @@ test("the app confirmation is private to the UI and creates one fork on explicit
     const results = await Promise.all(responses.map(async (response) => {
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("cache-control"), "no-store");
-      return response.json() as Promise<{ status: string }>;
+      return response.json() as Promise<{ status: string; message: string }>;
     }));
     assert.equal(results[0].status, "forked");
+    assert.match(results[0].message, /^Created runstructure\/maple-vet/);
     assert.deepEqual(results[0], results[1]);
     assert.equal((await confirm(token, { ...forkAnswerDefaults, client_name: "Different client" })).status, 409);
     assert.equal(writes, 1);
+    const reused = await confirm(declinedGrant.token);
+    assert.equal(reused.status, 200);
+    assert.match((await reused.json() as { message: string }).message, /^Opened the existing fork at runstructure\/maple-vet/);
   } finally {
     await cleanup();
   }

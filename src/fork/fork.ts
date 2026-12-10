@@ -15,6 +15,11 @@ import { forkAnswersSchema, type ForkAnswers, type ForkReceipt } from "./types.t
 
 const MAX_NAME_ATTEMPTS = 20;
 
+export interface ForkCreation {
+  receipt: ForkReceipt;
+  reused: boolean;
+}
+
 function clientSlug(name: string): string {
   const slug = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90).replace(/-+$/, "");
@@ -31,7 +36,7 @@ async function locateRepo(config: ServerConfig, repo: string): Promise<RepoInfo 
   }
 }
 
-export async function createFork(config: ServerConfig, baseRepo: string, input: ForkAnswers): Promise<ForkReceipt> {
+export async function createFork(config: ServerConfig, baseRepo: string, input: ForkAnswers): Promise<ForkCreation> {
   try {
     const base = demoBase(baseRepo);
     const { client_name, owner_and_voice, about } = forkAnswersSchema.parse(input);
@@ -113,7 +118,7 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
         };
         if (info) {
           const existing = await existingHead(info.default_branch);
-          if (existing) return existing;
+          if (existing) return { receipt: existing, reused: true };
         }
 
         await writeText(destination, MANIFEST_PATH, manifestText({
@@ -140,16 +145,16 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
         }
         const branch = checkedBranch(info.default_branch || "main");
         const head = await existingHead(branch);
-        if (head) return head;
+        if (head) return { receipt: head, reused: true };
         const commit = await commitAll(destination, "Create Structure demo fork");
         try {
           await pushWithLease(config, destination, repo, branch, null, commit);
         } catch (error) {
           const published = await existingHead(branch);
-          if (published) return published;
+          if (published) return { receipt: published, reused: true };
           throw error;
         }
-        return receipt(commit);
+        return { receipt: receipt(commit), reused: false };
       }
       throw new Error("No available demo fork name.");
     });

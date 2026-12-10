@@ -89,19 +89,19 @@ async function startFixture(t, operations = {}) {
     return responseData.result;
   }
 
-  async function call(name, args) {
+  async function call(name, args, nativeAnswer = { action: "decline" }) {
     const params = { name, arguments: args };
     const initial = await request("tools/call", params);
     if (initial.resultType !== "input_required") return initial;
     assert.equal(name, "fork");
     assert.equal(initial.inputRequests.fork_answers.method, "elicitation/create");
-    return await request("tools/call", { ...params, inputResponses: { fork_answers: { action: "decline" } } });
+    return await request("tools/call", { ...params, inputResponses: { fork_answers: nativeAnswer } });
   }
 
   return { request, call, local };
 }
 
-async function openCard(t, fixture, toolName, input) {
+async function openCard(t, fixture, toolName, input, nativeAnswer) {
   const [tools, initial] = await Promise.all([fixture.request("tools/list"), fixture.call(toolName, input)]);
   const uri = tools.tools.find(({ name }) => name === toolName)?._meta?.ui?.resourceUri;
   assert.ok(uri, `${toolName} has no MCP App`);
@@ -111,6 +111,7 @@ async function openCard(t, fixture, toolName, input) {
   const errors = [];
   const calls = [];
   const messages = [];
+  const confirmations = [];
   t.after(async () => {
     await page.close();
     assert.deepEqual(errors, []);
@@ -119,13 +120,14 @@ async function openCard(t, fixture, toolName, input) {
   // The only browser fetch allowed in this harness is the local confirmation fixture.
   await page.route("**/*", async (route) => {
     if (route.request().url() !== `${origin}/fork/confirm`) return route.abort();
+    if (route.request().method() === "POST") confirmations.push(route.request().postDataJSON());
     const response = await route.fetch({ url: `${fixture.local}/fork/confirm`, maxRedirects: 0 });
     await route.fulfill({ response });
   });
   await page.exposeFunction("callWorkTool", ({ name, arguments: args }) => {
     calls.push({ name, args });
     // Work can forward a tool call without the app's presentation metadata.
-    return fixture.call(name, args);
+    return fixture.call(name, args, nativeAnswer);
   });
   await page.exposeFunction("recordWorkMessage", (message) => { messages.push(message); });
   await page.evaluate(({ html, initial, connectDomains }) => {
@@ -163,49 +165,74 @@ async function openCard(t, fixture, toolName, input) {
     iframe.srcdoc = html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${csp}">`);
     document.body.append(iframe);
   }, { html: resource.text, initial, connectDomains: resource._meta?.ui?.csp?.connectDomains ?? [] });
-  return { frame: page.frameLocator("iframe"), page, initial, uri, calls, messages };
+  return { frame: page.frameLocator("iframe"), page, initial, uri, calls, messages, confirmations };
 }
 
-async function checkClientFields(frame) {
-  await frame.getByRole("button", { name: "Create fork" }).waitFor();
+async function checkClientFields(frame, answers = forkAnswerDefaults) {
+  await frame.getByRole("button", { name: "Review details", exact: true }).waitFor();
   for (const [label, key] of [
     ["New client name", "client_name"],
     ["Owner and voice", "owner_and_voice"],
     ["What does the company do?", "about"],
   ]) {
-    assert.equal(await frame.getByRole("textbox", { name: label }).inputValue(), forkAnswerDefaults[key]);
+    assert.equal(await frame.getByRole("textbox", { name: label }).inputValue(), answers[key]);
   }
 }
 
-test("chat review opens in place after native dismissal and writes only on Create fork", async (t) => {
+test("chat review opens in place and only the separate Create fork button submits a write", async (t) => {
   const writes = [];
   const fixture = await startFixture(t, {
     async createFork(_config, repo, answers) {
       writes.push({ repo, answers });
-      return { ...receipt, base_repo: repo, client_name: answers.client_name };
+      return { receipt: { ...receipt, base_repo: repo, client_name: answers.client_name }, reused: false };
     },
   });
-  const { frame, page, initial, calls, messages } = await openCard(t, fixture, "fork", { base_repo: DEMO_BASE_REPO });
+  const { frame, page, initial, calls, messages, confirmations } = await openCard(t, fixture, "fork", { base_repo: DEMO_BASE_REPO });
   await frame.getByRole("button", { name: "Review client details" }).click();
   await checkClientFields(frame);
+  assert.equal(await frame.getByRole("button", { name: "Create fork" }).count(), 0);
+  assert.deepEqual(confirmations, []);
+
+  const owner = frame.getByRole("textbox", { name: "Owner and voice" });
+  const reviewedAnswers = { ...forkAnswerDefaults, owner_and_voice: "Dr. Raman · Straightforward and warm" };
+  await owner.fill(reviewedAnswers.owner_and_voice);
+  await owner.press("Enter");
+  await frame.getByRole("heading", { name: "Review client details" }).waitFor();
+  await frame.getByText(reviewedAnswers.owner_and_voice, { exact: true }).waitFor();
   await page.evaluate((result) => window.showToolResult(result), initial);
+  await frame.locator("#preview-form").evaluate((form) => form.requestSubmit());
+  await page.keyboard.press("Enter");
+  assert.deepEqual(confirmations, []);
+  assert.deepEqual(writes, []);
+
+  await frame.getByRole("button", { name: "Edit details" }).click();
+  await checkClientFields(frame, reviewedAnswers);
+  await frame.getByRole("button", { name: "Review details", exact: true }).click();
   await frame.getByRole("button", { name: "Create fork" }).click();
-  await frame.getByRole("heading", { name: "Maple Vet Clinic forked" }).waitFor();
+  await frame.getByRole("heading", { name: "Maple Vet Clinic fork receipt" }).waitFor();
   assert.deepEqual(calls, []);
   assert.deepEqual(messages, []);
-  assert.deepEqual(writes, [{ repo: DEMO_BASE_REPO, answers: forkAnswerDefaults }]);
+  assert.equal(confirmations.length, 1);
+  assert.equal(confirmations[0].intent, "create-fork");
+  assert.deepEqual(writes, [{ repo: DEMO_BASE_REPO, answers: reviewedAnswers }]);
   assert.equal(await frame.locator("#playbook-count").textContent(), "28");
   assert.equal(await frame.locator("#private-count").textContent(), "6");
 });
 
-test("the fresh chat catalog opens the fork form even when Work drops the presentation hint", async (t) => {
+test("the gallery keeps native Continue in place without submitting a fork", async (t) => {
   const fixture = await startFixture(t);
-  const { frame, uri, calls, messages } = await openCard(t, fixture, "list_forkable", {});
+  const answers = { ...forkAnswerDefaults, client_name: "Custom Vet Clinic" };
+  const { frame, uri, calls, messages, confirmations } = await openCard(t, fixture, "list_forkable", {}, { action: "accept", content: answers });
   assert.equal(uri, "ui://structure/explore/catalog");
   const search = frame.getByRole("searchbox", { name: "Search playbooks and packs" });
   await search.fill("bright dental");
   await frame.getByRole("button", { name: "Fork Bright Smile Dental" }).click();
-  await checkClientFields(frame);
+  await checkClientFields(frame, answers);
+  assert.equal(await frame.getByRole("button", { name: "Open in new chat" }).count(), 0);
+  assert.equal(await frame.getByRole("button", { name: "Create fork" }).count(), 0);
+  await frame.getByRole("button", { name: "Review details", exact: true }).click();
+  await frame.getByText(/Create a private GitHub repository for Custom Vet Clinic/).waitFor();
+  assert.deepEqual(confirmations, []);
   assert.deepEqual(calls, [{ name: "fork", args: { base_repo: DEMO_BASE_REPO } }]);
   assert.deepEqual(messages, []);
   await frame.getByRole("button", { name: "Back to companies" }).click();

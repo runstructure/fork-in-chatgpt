@@ -8,6 +8,7 @@ import {
   forkAnswersSchema,
   forkOutputSchema,
   listForkableOutputSchema,
+  type ForkAnswers,
   type ForkOutput,
   type ForkReceipt,
   type InstallPackInput,
@@ -50,12 +51,14 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const previewDetails = root.querySelector<HTMLDetailsElement>("#preview-details")!;
   const formLabel = root.querySelector<HTMLElement>("#form-label")!;
   const previewForm = root.querySelector<HTMLFormElement>("#preview-form")!;
-  const formFields = root.querySelector<HTMLFieldSetElement>("#form-fields")!;
   const submitFork = root.querySelector<HTMLButtonElement>("#submit-fork")!;
   const previewError = root.querySelector<HTMLParagraphElement>("#preview-error")!;
   const previewSummary = root.querySelector<HTMLDivElement>("#preview-summary")!;
   const previewOwner = root.querySelector<HTMLParagraphElement>("#preview-owner")!;
   const previewAbout = root.querySelector<HTMLParagraphElement>("#preview-about")!;
+  const confirmDetails = root.querySelector<HTMLDivElement>("#confirm-fork-details")!;
+  const editDetails = root.querySelector<HTMLButtonElement>("#edit-fork-details")!;
+  const createForkButton = root.querySelector<HTMLButtonElement>("#create-fork")!;
   const catalogPanel = root.querySelector<HTMLElement>("#catalog")!;
   const listButton = root.querySelector<HTMLButtonElement>("#list-forkable")!;
   const catalogStatus = root.querySelector<HTMLParagraphElement>("#catalog-status")!;
@@ -65,6 +68,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   let connected = false;
   let confirmation: Confirmation | undefined;
+  let stagedAnswers: ForkAnswers | undefined;
   let openingDetails = false;
   let submitting = false;
   let currentReceipt: ForkReceipt | undefined;
@@ -90,7 +94,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   function renderReceipt(receipt: ForkReceipt) {
     currentReceipt = receipt;
     const packInstalled = receipt.pack_ids.includes(GTM_PACK_ID);
-    forkTitle.textContent = `${receipt.client_name} forked`;
+    forkTitle.textContent = `${receipt.client_name} fork receipt`;
     playbookCount.textContent = String(receipt.playbook_count);
     playbookNote.textContent = packInstalled ? "Playbook files" : "Playbook files copied";
     identityCount.textContent = String(receipt.identity_count);
@@ -124,20 +128,24 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   function renderResult(result: ForkOutput, nextConfirmation?: Confirmation, canReview = result.status === "cancelled") {
     const { status, message, receipt } = result;
     const completed = status === "forked";
+    stagedAnswers = undefined;
     confirmation = completed ? undefined : nextConfirmation;
     forkTitle.textContent = confirmation || canReview ? "Fork a company" : forkTitles[status];
     forkMessage.textContent = confirmation && !canReview
-      ? "Confirm the client details to create a new repository from the playbook."
+      ? "Enter the details for the new client."
       : message;
     previewDetails.open = Boolean(confirmation) && !canReview;
     previewDetails.hidden = completed || canReview;
     reviewDetails.hidden = !canReview;
     catalogPanel.hidden = completed || canReview || !showCatalog;
     previewSummary.hidden = true;
+    confirmDetails.hidden = true;
+    editDetails.disabled = false;
+    createForkButton.textContent = "Create fork";
     receiptPanel.hidden = !completed || !receipt;
     previewError.textContent = "";
     formLabel.textContent = confirmation ? "Open client details" : "Open preview form";
-    submitFork.textContent = confirmation ? "Create fork" : "Preview fork";
+    submitFork.textContent = confirmation ? "Review details" : "Preview fork";
     if (completed && receipt) renderReceipt(receipt);
   }
 
@@ -152,7 +160,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   }
 
   function receiveInput() {
-    if (!previewDetails.hidden || !receiptPanel.hidden) return;
+    if (!previewDetails.hidden || !confirmDetails.hidden || !receiptPanel.hidden) return;
     forkTitle.textContent = "Fork receipt";
     forkMessage.textContent = "Waiting for the fork result…";
   }
@@ -161,7 +169,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     { structuredContent, isError, _meta }: Awaited<ReturnType<App["callServerTool"]>>,
     showForm = false,
   ) {
-    if (submitting || renderPackResult(structuredContent, isError) || !receiptPanel.hidden) return;
+    if (submitting || stagedAnswers || renderPackResult(structuredContent, isError) || !receiptPanel.hidden) return;
 
     const parsed = forkOutputSchema.safeParse(structuredContent);
     if (!parsed.success || (parsed.data.status === "forked" && (isError || !parsed.data.receipt))) {
@@ -173,6 +181,13 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const offered = _meta?.forkConfirmation;
     const nextConfirmation = readConfirmation(offered);
     if (nextConfirmation && nextConfirmation.token === confirmation?.token && previewDetails.open) return;
+    const formAnswers = forkAnswersSchema.safeParse(_meta?.forkFormAnswers);
+    if (result.status === "preview" && !isError && formAnswers.success) {
+      for (const [name, value] of Object.entries(formAnswers.data)) {
+        const field = previewForm.elements.namedItem(name);
+        if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = value;
+      }
+    }
     const canReview = result.status === "cancelled" ||
       (result.status === "preview" && _meta?.reviewClientDetails === true);
     renderResult(result, nextConfirmation, canReview && (showForm !== true || !nextConfirmation));
@@ -219,35 +234,48 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
   }
 
-  previewForm.addEventListener("submit", async (event) => {
+  previewForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (submitting || previewDetails.hidden) return;
+    if (submitting || stagedAnswers || previewDetails.hidden || !previewDetails.open) return;
     const answers = forkAnswersSchema.safeParse(Object.fromEntries(new FormData(previewForm)));
     if (!answers.success) {
       previewError.textContent = "Complete all three fields.";
       return;
     }
 
-    if (!confirmation) {
-      const { client_name, owner_and_voice, about } = answers.data;
+    const { client_name, owner_and_voice, about } = answers.data;
+    if (confirmation) {
+      stagedAnswers = answers.data;
+      forkTitle.textContent = "Review client details";
+      forkMessage.textContent = `Create a private GitHub repository for ${client_name} using the Bright Smile Dental playbook.`;
+      previewDetails.hidden = true;
+      confirmDetails.hidden = false;
+      catalogPanel.hidden = true;
+    } else {
       renderResult({ status: "preview", client_name, message: `Preview for ${client_name}. No repository was created.` });
-      previewOwner.textContent = owner_and_voice;
-      previewAbout.textContent = about;
-      previewSummary.hidden = false;
-      forkTitle.focus();
-      return;
     }
+    previewOwner.textContent = owner_and_voice;
+    previewAbout.textContent = about;
+    previewSummary.hidden = false;
+    forkTitle.focus();
+  });
 
+  editDetails.addEventListener("click", () => {
+    if (!confirmation || !stagedAnswers || submitting) return;
+    showClientDetails(confirmation);
+  });
+
+  createForkButton.addEventListener("click", async () => {
+    if (!confirmation || !stagedAnswers || submitting || confirmDetails.hidden) return;
     const { url, token } = confirmation;
+    const answers = stagedAnswers;
     submitting = true;
-    formFields.disabled = true;
+    createForkButton.disabled = true;
+    editDetails.disabled = true;
     if (navigation) navigation.disabled = true;
-    submitFork.textContent = "Creating…";
-    previewError.textContent = "";
+    createForkButton.textContent = "Creating…";
     forkTitle.textContent = "Creating fork…";
-    forkMessage.textContent = `Creating the repository for ${answers.data.client_name}.`;
-    previewSummary.hidden = true;
-    catalogPanel.hidden = true;
+    forkMessage.textContent = `Submitting the fork request for ${answers.client_name}.`;
 
     try {
       const response = await fetch(url, {
@@ -256,7 +284,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
         credentials: "omit",
         redirect: "error",
         referrerPolicy: "no-referrer",
-        body: JSON.stringify({ token, answers: answers.data }),
+        body: JSON.stringify({ intent: "create-fork", token, answers }),
       });
 
       if ([401, 403, 409, 410].includes(response.status)) {
@@ -279,11 +307,11 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       forkTitle.focus();
     } catch {
       forkTitle.textContent = "Fork result could not be verified";
-      forkMessage.textContent = `Retry with the same details to check the result for ${answers.data.client_name}.`;
-      submitFork.textContent = "Check fork result";
+      forkMessage.textContent = `Retry with the same details to check the result for ${answers.client_name}.`;
+      createForkButton.textContent = "Check fork result";
     } finally {
       submitting = false;
-      formFields.disabled = false;
+      createForkButton.disabled = false;
       if (navigation) navigation.disabled = false;
     }
   });

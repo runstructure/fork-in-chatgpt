@@ -23,10 +23,10 @@ authentication set to **None**.
 1. In desktop Work, open **⋯ → Company Explore**. If the launcher is missing,
    open the installed plugin and choose **Manage → Refresh tools**, then reopen
    the sidebar menu.
-2. Select **Fork** on Bright Smile Dental. If Work opens a fork chat, use
-   **Review client details** on the card when shown. Check the client name,
-   owner and voice, and company description. Leave **Create fork** pending for
-   a read-only install check.
+2. Select **Fork** on Bright Smile Dental. If Work shows its native form,
+   choose **Continue** to bring the details into the card. Check the three
+   fields and select **Review details**. Leave **Create fork** pending for a
+   read-only install check.
 3. To verify the starter prompt, choose **Try now** and send “Show me the
    company playbooks I can fork.” Bright Smile Dental is forkable and shows
    28 playbook files, 5 identity files, and 6 private records. The other
@@ -42,7 +42,7 @@ authentication set to **None**.
 | Time | Show |
 | --- | --- |
 | 0:00–0:10 | Open Company Explore and point to Bright Smile Dental’s three file counts. Explain that we’re reusing a client's playbook while leaving its private records behind. |
-| 0:10–0:25 | Review Maple Vet’s prefilled details and choose **Create fork**. Show the three counts, the zero-error check, and the destination commit. |
+| 0:10–0:25 | Select **Review details** for Maple Vet, then **Create fork**. Show the three counts, the zero-error check, and the destination commit. |
 | 0:25–0:48 | After the rehearsal push, ask Structure to show the Maple Vet upstream diff. Show the weekly routine change, the excluded-record count, and both revisions before approving. |
 | 0:48–1:00 | Show the destination ledger with one routine applied and zero upstream record files added. Credit Codex for building and testing the fork card. |
 

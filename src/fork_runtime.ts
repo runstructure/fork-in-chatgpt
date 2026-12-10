@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import type { ServerConfig } from "./config.ts";
 import { DEMO_BASE_REPO } from "./fork/bases.ts";
+import type { ForkCreation } from "./fork/fork.ts";
 import {
   forkAnswersSchema,
   forkReceiptSchema,
@@ -10,7 +11,6 @@ import {
   type BaseUpdatedPayload,
   type ForkAnswers,
   type ForkOutput,
-  type ForkReceipt,
   type GetUpdateOutput,
   type InstallPackInput,
   type InstallPackOutput,
@@ -21,7 +21,7 @@ type BaseChanges = Pick<BaseUpdatedPayload,
 >;
 
 export interface ForkOperations {
-  createFork(config: ServerConfig, repo: string, answers: ForkAnswers): Promise<ForkReceipt>;
+  createFork(config: ServerConfig, repo: string, answers: ForkAnswers): Promise<ForkCreation>;
   getUpdate(config: ServerConfig, repo: string): Promise<GetUpdateOutput>;
   applyUpdate(config: ServerConfig, input: ApplyUpdateInput): Promise<ApplyUpdateOutput>;
   installPack?(config: ServerConfig, input: InstallPackInput): Promise<InstallPackOutput>;
@@ -35,6 +35,7 @@ export interface ForkOperations {
 
 export const FORK_CONFIRMATION_PATH = "/fork/confirm";
 export const forkConfirmationInput = z.strictObject({
+  intent: z.literal("create-fork"),
   token: z.string().regex(/^[\w-]{43}$/),
   answers: forkAnswersSchema,
 });
@@ -83,22 +84,16 @@ export class ForkRuntime {
     return result;
   }
 
-  async fork(answers: ForkAnswers): Promise<ForkOutput> {
-    if (!this.config.githubToken) {
-      return {
-        status: "preview",
-        client_name: answers.client_name,
-        message: `Fork preview for ${answers.client_name}. No repository was created.`,
-      };
-    }
+  private async fork(answers: ForkAnswers): Promise<ForkOutput> {
     try {
-      const receipt = forkReceiptSchema.parse(
-        await this.operations.createFork(this.config, DEMO_BASE_REPO, answers),
-      );
+      const creation = await this.operations.createFork(this.config, DEMO_BASE_REPO, answers);
+      const receipt = forkReceiptSchema.parse(creation.receipt);
       return {
         status: "forked",
         client_name: receipt.client_name,
-        message: `Created ${receipt.client_name} in ${receipt.fork_repo} with ${receipt.playbook_count} playbook files and ${receipt.check_errors} check errors.`,
+        message: creation.reused
+          ? `Opened the existing fork at ${receipt.fork_repo}.`
+          : `Created ${receipt.fork_repo} with ${receipt.playbook_count} playbook files and ${receipt.check_errors} check errors.`,
         receipt,
       };
     } catch {
