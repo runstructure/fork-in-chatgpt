@@ -239,6 +239,8 @@ test("chat review opens in place and only the separate GitHub publish button sub
   assert.ok((await repository.boundingBox()).y > (await frame.locator("#names-status").boundingBox()).y);
   assert.ok((await repository.boundingBox()).y > (await packs.boundingBox()).y);
   assert.deepEqual(installs, []);
+  await frame.getByRole("button", { name: "Install Go-to-market" }).waitFor();
+  await frame.getByText("More workflow packs", { exact: true }).click();
   await frame.getByRole("button", { name: "Install Team Onboarding" }).click();
   await frame.getByText("28 from template + 3 from packs", { exact: true }).waitFor();
   assert.equal(await frame.locator("#playbook-count").textContent(), "31");
@@ -316,6 +318,9 @@ test("Genesis recommends only the matching template and loads the catalog on dem
   assert.equal(resource._meta["openai/ui"].preferredDisplayMode, "inline");
   const recommendation = frame.getByRole("region", { name: "Recommended template" });
   await recommendation.getByRole("heading", { name: "Consulting Engagement" }).waitFor();
+  await recommendation.getByText("9 operating files copied", { exact: true }).waitFor();
+  await recommendation.getByText("2 identity files rewritten", { exact: true }).waitFor();
+  await recommendation.getByText("1 private file excluded", { exact: true }).waitFor();
   assert.equal(await frame.getByRole("heading", { name: "AI Device Fleet" }).count(), 0);
   assert.equal(await frame.getByRole("searchbox").count(), 0);
   assert.deepEqual(calls, []);

@@ -25,7 +25,6 @@ const repositories = document.querySelector<HTMLDivElement>("#recent-repositorie
 const repositoriesSection = document.querySelector<HTMLElement>("#explore-repositories")!;
 const explore = document.querySelector<HTMLElement>("#company-explore")!;
 const exploreTitle = document.querySelector<HTMLHeadingElement>("#explore-title")!;
-const exploreIntro = document.querySelector<HTMLParagraphElement>("#explore-intro")!;
 const recommendedSection = document.querySelector<HTMLElement>("#explore-recommendation")!;
 const browseTemplates = document.querySelector<HTMLButtonElement>("#browse-templates")!;
 const searchContainer = document.querySelector<HTMLElement>(".explore-search")!;
@@ -157,37 +156,48 @@ function rememberReceipt(receipt: ForkReceipt) {
   renderRepositories(queryTerms());
 }
 
-function renderCard(entry: ForkableEntry, recommended = false) {
+function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommendation") {
+  const lead = layout !== "entry";
+  const focused = layout === "recommendation";
   const forkable = entry.availability === "forkable";
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
   const availability = card.querySelector<HTMLElement>(".company-availability")!;
-  availability.textContent = "Preview";
-  availability.hidden = forkable;
-  card.querySelector("h3")!.textContent = entry.name;
+  availability.textContent = forkable ? `${entry.kind} template` : "Preview";
+  availability.hidden = forkable && (!lead || entry.start === "blank");
+  card.classList.toggle("lead", lead);
+  const heading = card.querySelector("h3")!;
+  if (focused) {
+    const title = document.createElement("h1");
+    title.textContent = entry.name;
+    heading.replaceWith(title);
+  } else {
+    heading.textContent = entry.name;
+  }
   card.querySelector(".company-description")!.textContent = entry.description;
 
   const counts = card.querySelector<HTMLElement>(".company-counts")!;
   const bands = [
-    { style: "operating", label: "operating file", count: entry.playbook_count },
-    { style: "identity", label: "identity file", count: entry.identity_count },
-    { style: "private", label: "private file excluded", count: forkable ? entry.private_count : undefined },
+    { label: focused ? "operating files copied" : "operating files", count: entry.playbook_count },
+    { label: focused ? "identity files rewritten" : "identity files", count: entry.identity_count },
+    { label: focused ? "private files excluded" : "private excluded", count: forkable ? entry.private_count : undefined },
   ];
-  for (const { style, label, count } of bands) {
-    if (count === undefined || (entry.availability === "preview" && count === 0)) continue;
-    const badge = document.createElement("span");
-    badge.className = `badge ${style}`;
-    badge.textContent = `${count} ${count === 1 ? label : label.replace("file", "files")}`;
-    counts.append(badge);
+  for (const { label, count } of bands) {
+    if (count === undefined || (!forkable && count === 0)) continue;
+    const band = document.createElement("span");
+    const value = document.createElement("strong");
+    value.textContent = String(count);
+    band.append(value, ` ${count === 1 ? label.replace("files", "file") : label}`);
+    counts.append(band);
   }
-  counts.hidden = recommended || counts.childElementCount === 0 || (forkable && entry.start === "blank");
+  counts.hidden = counts.childElementCount === 0 || (forkable && entry.start === "blank");
 
   if (forkable) {
     const base = {
       base_name: entry.name, base_repo: entry.base_repo, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha,
       kind: entry.kind, start: entry.start,
     };
-    card.classList.add("featured");
     const button = card.querySelector("button")!;
+    button.classList.add(lead ? "primary" : "text-action");
     button.hidden = false;
     button.disabled = !connected;
     if (entry.start === "blank") button.textContent = `Start a ${entry.kind} from scratch`;
@@ -200,7 +210,7 @@ function renderCard(entry: ForkableEntry, recommended = false) {
 function renderSearchResults() {
   const focused = recommendation && !browsing ? recommendation : undefined;
   recommendedSection.hidden = !focused;
-  recommendedSection.replaceChildren(...(focused ? [renderCard(focused, true)] : []));
+  recommendedSection.replaceChildren(...(focused ? [renderCard(focused, "recommendation")] : []));
   searchContainer.hidden = Boolean(focused);
   if (focused) {
     for (const section of [startersSection, projectsSection, companiesSection, packsSection, repositoriesSection]) {
@@ -224,9 +234,12 @@ function renderSearchResults() {
   const starters = visibleEntries.filter((entry) => entry.availability === "forkable" && entry.start === "blank");
   const projects = visibleEntries.filter((entry) => entry.availability === "forkable" && entry.kind === "project" && entry.start === "template");
   const companies = visibleEntries.filter((entry) => entry.availability === "preview" || (entry.kind === "company" && entry.start === "template"));
-  gallery.replaceChildren(...companies.map((entry) => renderCard(entry)));
-  projectGallery.replaceChildren(...projects.map((entry) => renderCard(entry)));
-  startersGallery.replaceChildren(...starters.map((entry) => renderCard(entry)));
+  const candidates = [...companies, ...projects, ...starters];
+  const lead = candidates.find((entry) => entry.availability === "forkable");
+  const cardFor = (entry: ForkableEntry) => renderCard(entry, entry === lead ? "lead" : "entry");
+  gallery.replaceChildren(...companies.map(cardFor));
+  projectGallery.replaceChildren(...projects.map(cardFor));
+  startersGallery.replaceChildren(...starters.map(cardFor));
   companiesSection.hidden = companies.length === 0;
   projectsSection.hidden = projects.length === 0;
   startersSection.hidden = starters.length === 0;
@@ -240,10 +253,10 @@ search.addEventListener("input", renderSearchResults);
 
 function updateExploreHeading() {
   const kind = browsing ? undefined : startKind;
+  const focused = recommendation && !browsing;
   exploreTitle.textContent = kind ? `Start a ${kind}` : "Company Explore";
-  exploreIntro.textContent = recommendation && !browsing
-    ? "Recommended for your request. Review the details before creating your private workspace."
-    : "Start a company or project with the instructions, workflows, and records your agents use to do the work.";
+  document.querySelector("#explore-edition")!.textContent = focused ? "Recommendation" : "Playbook library";
+  exploreTitle.parentElement!.hidden = Boolean(focused);
   browseTemplates.hidden = !recommendation;
   browseTemplates.textContent = browsing ? "Back to recommendation" : "Browse templates";
 }

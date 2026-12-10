@@ -1,9 +1,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { build } from "esbuild";
 
-const [forkPanelContent, updateCardContent] = await Promise.all([
+const [forkPanelContent, updateCardContent, brand, templateArt] = await Promise.all([
   readFile("src/ui/fork-panel-content.html", "utf8"),
   readFile("src/ui/update-card-content.html", "utf8"),
+  readFile("src/ui/brand.html", "utf8"),
+  readFile("src/ui/template-tower.svg", "utf8"),
 ]);
 
 async function bundleApp(entry, name) {
@@ -27,6 +29,8 @@ async function bundleApp(entry, name) {
   const html = template
     .replace("<!-- fork-panel-content -->", () => forkPanelContent)
     .replace("<!-- update-card-content -->", () => updateCardContent)
+    .replaceAll("<!-- brand -->", () => brand)
+    .replace("<!-- template-art -->", () => templateArt)
     .replace("<!-- app-styles -->", () => `<style>${styles.text}</style>`)
     .replace("<!-- app-script -->", () => `<script>${script.text.replace(/<\/script/gi, "<\\/script")}</script>`);
   await writeFile(`dist/ui/${name}.html`, html);

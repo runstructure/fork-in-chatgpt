@@ -9,23 +9,20 @@
   <body>
     <div class="app-frame">
       <main id="company-explore" class="surface">
-        <header class="flow">
+        <div class="masthead"><!-- brand --><span class="edition" id="explore-edition">Playbook library</span></div>
+        <header class="flow explore-heading">
           <h1 id="explore-title">Company Explore</h1>
-          <p id="explore-intro" class="muted">Start a company or project with the instructions, workflows, and records your agents use to do the work.</p>
+          <p id="explore-intro" class="muted">Create a Git-backed company or project for your AI agents. Bring the workflows, write a new identity, and leave private records at the source.</p>
         </header>
         <section id="explore-recommendation" class="stack" aria-label="Recommended template" hidden></section>
         <div class="flow explore-search" hidden>
-          <label for="explore-search">Search templates and packs</label>
-          <input id="explore-search" type="search" placeholder="Try consulting, fleet, or outbound" autocomplete="off" aria-controls="explore-starters explore-companies explore-projects explore-packs explore-repositories">
+          <label class="sr-only" for="explore-search">Search templates and packs</label>
+          <input id="explore-search" type="search" placeholder="Search templates and packs" autocomplete="off" aria-controls="explore-starters explore-companies explore-projects explore-packs explore-repositories">
         </div>
         <p id="gallery-status" class="muted" role="status">Loading templates…</p>
         <section id="explore-repositories" class="stack" aria-labelledby="repositories-title" hidden>
           <h2 id="repositories-title">Repositories opened here</h2>
           <div id="recent-repositories" class="stack"></div>
-        </section>
-        <section id="explore-starters" class="stack" aria-labelledby="starters-title" hidden>
-          <h2 id="starters-title">Start from scratch</h2>
-          <div id="starters-gallery" class="explore-gallery"></div>
         </section>
         <section id="explore-companies" class="stack" aria-labelledby="templates-title" hidden>
           <h2 id="templates-title">Company templates</h2>
@@ -35,30 +32,30 @@
           <h2 id="projects-title">Project templates</h2>
           <div id="projects-gallery" class="explore-gallery"></div>
         </section>
+        <section id="explore-starters" class="stack" aria-labelledby="starters-title" hidden>
+          <h2 id="starters-title">Start from scratch</h2>
+          <div id="starters-gallery" class="explore-gallery"></div>
+        </section>
         <section id="explore-packs" class="stack" hidden></section>
         <p id="search-status" class="muted" role="status"></p>
         <button id="browse-templates" class="action text-action" type="button" hidden>Browse templates</button>
       </main>
       <section id="fork-panel" class="surface" aria-labelledby="fork-title" hidden>
-        <div class="flow">
-          <fieldset id="fork-navigation" class="row" aria-label="Fork navigation">
-            <button id="back-to-explore" class="action text-action" type="button">Back to Explore</button>
-            <button id="fork-in-chat" class="action" type="button" hidden>Open in new chat</button>
-          </fieldset>
-          <p id="fork-status" role="status"></p>
-        </div>
         <!-- fork-panel-content -->
       </section>
     </div>
     <template id="company-card">
       <article class="explore-card">
+        <div class="template-art" aria-hidden="true">
+          <!-- template-art -->
+        </div>
         <div class="flow">
           <p class="company-availability"></p>
           <h3></h3>
           <p class="company-description muted"></p>
         </div>
         <p class="row company-counts"></p>
-        <button class="action primary" type="button" hidden disabled>Use template</button>
+        <button class="action forward" type="button" hidden disabled>Use template</button>
       </article>
     </template>
     <!-- app-script -->

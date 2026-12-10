@@ -1,45 +1,72 @@
+<div class="masthead" id="fork-masthead">
+  <!-- brand --><span class="edition" id="fork-edition">Fork setup</span>
+  <fieldset id="fork-navigation" class="row back-nav" aria-label="Fork navigation" hidden>
+    <button id="back-to-explore" class="action text-action back" type="button">Back to Explore</button>
+    <button id="fork-in-chat" class="action" type="button" hidden>Open in new chat</button>
+  </fieldset>
+</div>
+<p id="fork-status" role="status"></p>
 <header id="fork-header" class="flow" aria-live="polite">
   <h1 id="fork-title" tabindex="-1">Fork receipt</h1>
   <p id="fork-message" class="muted">Waiting for the fork result…</p>
 </header>
 <div id="fork-receipt" class="stack" hidden>
-  <p id="fork-published" class="mono muted" hidden></p>
-  <dl class="receipt-bands" aria-label="Fork file counts">
-    <div class="receipt-band playbook">
-      <dt>Operating files</dt>
-      <dd id="playbook-count" class="figure"></dd>
-      <dd id="playbook-note" class="band-note"></dd>
+  <section class="fork-map" aria-label="Fork map">
+    <div class="source-node">
+      <div class="node-heading"><span class="node-dot"></span><span id="source-kind">Source template</span></div>
+      <div class="source-ref"><strong id="source-name"></strong><code id="source-revision"></code></div>
+      <dl class="source-private">
+        <div class="map-stat private">
+          <dt id="private-kind">Private records</dt>
+          <dd id="private-count" class="figure"></dd>
+          <dd class="band-note"><i class="lock" aria-hidden="true"></i>Kept at the source</dd>
+        </div>
+      </dl>
     </div>
-    <div class="receipt-band identity">
-      <dt>Identity files</dt>
-      <dd id="identity-count" class="figure"></dd>
-      <dd id="identity-note" class="band-note"></dd>
+    <div class="map-bridge" aria-hidden="true"><i></i></div>
+    <div class="fork-node">
+      <div class="node-heading"><span class="node-dot"></span>In this fork</div>
+      <dl class="fork-contents">
+        <div class="map-stat playbook">
+          <dt id="operating-kind">Operating files</dt>
+          <dd id="playbook-count" class="figure"></dd>
+          <dd id="playbook-note" class="band-note"></dd>
+        </div>
+        <div class="map-stat identity">
+          <dt id="identity-kind">Identity files</dt>
+          <dd id="identity-count" class="figure"></dd>
+          <dd id="identity-note" class="band-note"></dd>
+        </div>
+      </dl>
     </div>
-    <div class="receipt-band private">
-      <dt>Private files</dt>
-      <dd id="private-count" class="figure"></dd>
-      <dd class="band-note">Excluded from the fork</dd>
-    </div>
-  </dl>
-  <div class="row">
+  </section>
+  <div class="row verification">
     <span id="check-status" class="badge"></span>
     <span id="names-status" class="badge"></span>
   </div>
-  <section id="workspace-files" class="stack receipt-files" aria-labelledby="workspace-files-title" hidden>
-    <h2 id="workspace-files-title">What’s in the repository</h2>
-    <ul id="workspace-file-links"></ul>
-  </section>
-  <section id="pack-panel" class="stack receipt-packs" aria-labelledby="pack-title" hidden>
+  <section id="pack-panel" class="receipt-packs" aria-labelledby="pack-title" hidden>
     <h2 id="pack-title">Optional workflow packs</h2>
-    <div id="receipt-pack-options"></div>
+    <div id="featured-pack"></div>
+    <details id="more-packs">
+      <summary>More workflow packs</summary>
+      <div id="receipt-pack-options"></div>
+    </details>
     <p id="pack-status" role="status"></p>
   </section>
   <footer class="stack receipt-footer">
-    <div class="row fork-actions" role="group" aria-label="Repository actions">
-      <a id="fork-repo" class="action primary" target="_blank" rel="noopener noreferrer">Open repository on GitHub</a>
-      <button id="check-fork-update" type="button" class="action" aria-controls="update-card" disabled>Check for updates</button>
-      <a id="fork-commit" class="commit-link" target="_blank" rel="noopener noreferrer"></a>
+    <div class="flow">
+      <span class="eyebrow">Repository</span>
+      <p id="fork-published" class="mono muted" hidden></p>
     </div>
+    <div class="row fork-actions" role="group" aria-label="Repository actions">
+      <a id="fork-repo" class="action text-action external" target="_blank" rel="noopener noreferrer" aria-label="Open repository on GitHub">Open on GitHub</a>
+      <a id="fork-commit" class="commit-link" target="_blank" rel="noopener noreferrer"></a>
+      <button id="check-fork-update" type="button" class="action primary forward" aria-controls="update-card" disabled>Check for updates</button>
+    </div>
+    <section id="workspace-files" class="stack receipt-files" aria-labelledby="workspace-files-title" hidden>
+      <h2 id="workspace-files-title">What’s in the repository</h2>
+      <ul id="workspace-file-links"></ul>
+    </section>
     <p id="link-status" class="error" role="status"></p>
   </footer>
   <template id="receipt-pack-option">
@@ -54,18 +81,17 @@
   </template>
 </div>
 <section id="update-card" class="stack" aria-labelledby="update-title" hidden>
-  <button id="back-from-update" type="button" class="action text-action">Back to fork receipt</button>
   <!-- update-card-content -->
 </section>
-<div id="preview-summary" class="flow" hidden>
-  <p id="preview-owner"></p>
-  <p id="preview-about"></p>
-</div>
+<dl id="preview-summary" class="review-details" hidden>
+  <div><dt id="review-owner-label">Owner and voice</dt><dd id="preview-owner"></dd></div>
+  <div><dt id="review-about-label">Purpose</dt><dd id="preview-about"></dd></div>
+</dl>
 <div id="confirm-fork-details" class="stack" hidden>
   <p class="receipt-destination"><strong>GitHub destination</strong> <span id="fork-destination"></span></p>
   <div class="row">
-    <button id="edit-fork-details" type="button" class="action">Edit details</button>
-    <button id="create-fork" type="button" class="action primary">Create private repo on GitHub</button>
+    <button id="create-fork" type="button" class="action primary forward">Create private repo on GitHub</button>
+    <button id="edit-fork-details" type="button" class="action text-action">Edit details</button>
   </div>
 </div>
 <button id="review-client-details" class="action primary" type="button" hidden disabled>Review client details</button>

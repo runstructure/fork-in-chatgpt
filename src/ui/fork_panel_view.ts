@@ -37,6 +37,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   showCatalog?: boolean;
   onReceipt?: (receipt: ForkReceipt) => void;
 } = {}) {
+  const forkMasthead = root.querySelector<HTMLElement>("#fork-masthead")!;
+  const edition = root.querySelector<HTMLElement>("#fork-edition")!;
+  const sourceName = root.querySelector<HTMLElement>("#source-name")!;
+  const sourceRevision = root.querySelector<HTMLElement>("#source-revision")!;
   const forkHeader = root.querySelector<HTMLElement>("#fork-header")!;
   const forkTitle = root.querySelector<HTMLHeadingElement>("#fork-title")!;
   const forkMessage = root.querySelector<HTMLParagraphElement>("#fork-message")!;
@@ -52,6 +56,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const identityNote = root.querySelector<HTMLElement>("#identity-note")!;
   const privateCount = root.querySelector<HTMLElement>("#private-count")!;
   const packPanel = root.querySelector<HTMLElement>("#pack-panel")!;
+  const featuredPack = root.querySelector<HTMLElement>("#featured-pack")!;
   const packList = root.querySelector<HTMLElement>("#receipt-pack-options")!;
   const packTemplate = root.querySelector<HTMLTemplateElement>("#receipt-pack-option")!;
   const packStatus = root.querySelector<HTMLParagraphElement>("#pack-status")!;
@@ -61,6 +66,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const checkForUpdates = root.querySelector<HTMLButtonElement>("#check-fork-update")!;
   const updateCard = root.querySelector<HTMLElement>("#update-card")!;
   const backFromUpdate = root.querySelector<HTMLButtonElement>("#back-from-update")!;
+  backFromUpdate.hidden = false;
   const update = mountUpdateCard(app, updateCard);
   const reviewDetails = root.querySelector<HTMLButtonElement>("#review-client-details")!;
   const previewDetails = root.querySelector<HTMLDetailsElement>("#preview-details")!;
@@ -71,9 +77,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const aboutFieldLabel = root.querySelector<HTMLElement>("#about-field-label")!;
   const submitFork = root.querySelector<HTMLButtonElement>("#submit-fork")!;
   const previewError = root.querySelector<HTMLParagraphElement>("#preview-error")!;
-  const previewSummary = root.querySelector<HTMLDivElement>("#preview-summary")!;
-  const previewOwner = root.querySelector<HTMLParagraphElement>("#preview-owner")!;
-  const previewAbout = root.querySelector<HTMLParagraphElement>("#preview-about")!;
+  const previewSummary = root.querySelector<HTMLDListElement>("#preview-summary")!;
+  const previewOwner = root.querySelector<HTMLElement>("#preview-owner")!;
+  const previewAbout = root.querySelector<HTMLElement>("#preview-about")!;
   const confirmDetails = root.querySelector<HTMLDivElement>("#confirm-fork-details")!;
   const editDetails = root.querySelector<HTMLButtonElement>("#edit-fork-details")!;
   const createForkButton = root.querySelector<HTMLButtonElement>("#create-fork")!;
@@ -84,7 +90,8 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   const catalogStatus = root.querySelector<HTMLParagraphElement>("#catalog-status")!;
   const catalogEntries = root.querySelector<HTMLUListElement>("#catalog-entries")!;
 
-  const navigation = root.querySelector<HTMLFieldSetElement>("#fork-navigation");
+  const navigation = showCatalog ? null : root.querySelector<HTMLFieldSetElement>("#fork-navigation");
+  if (navigation) navigation.hidden = false;
 
   let connected = false;
   let selectedBase: ForkBaseReference | undefined;
@@ -103,7 +110,8 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     row.querySelector("p")!.textContent = `${pack.description} Adds ${pack.fileCount} files.`;
     button.textContent = `Install ${pack.name}`;
     button.addEventListener("click", () => void installPack(pack));
-    packList.append(row);
+    const list = pack.id === "gtm-outbound" ? featuredPack : packList;
+    list.append(row);
     return { pack, button, installedStatus };
   });
 
@@ -125,6 +133,8 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     nameFieldLabel.textContent = project ? "Project name" : base.start === "blank" ? "Company name" : "New client name";
     ownerFieldLabel.textContent = project ? "Project lead and working style" : "Owner and voice";
     aboutFieldLabel.textContent = project ? "What outcome should this project deliver?" : "What does the company do?";
+    root.querySelector("#review-owner-label")!.textContent = ownerFieldLabel.textContent;
+    root.querySelector("#review-about-label")!.textContent = project ? "Project outcome" : "Company purpose";
     const defaults = forkDefaultsForBase(base.base_repo);
     for (const [name, value] of Object.entries(defaults)) {
       const field = previewForm.elements.namedItem(name);
@@ -157,11 +167,20 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const base = findForkBase(receipt.base_repo);
     const packsInstalled = receipt.pack_ids.length > 0;
     forkTitle.textContent = receipt.client_name;
+    edition.textContent = base?.kind === "project" ? "Project receipt" : "Company receipt";
+    const seed = receipt.seed_sha ?? receipt.base_sha;
+    root.querySelector("#source-kind")!.textContent = base?.start === "blank" ? "Starter" : "Source template";
+    root.querySelector("#private-kind")!.textContent = receipt.skipped_private_count === 1 ? "Private record" : "Private records";
+    root.querySelector("#operating-kind")!.textContent = receipt.playbook_count === 1 ? "Operating file" : "Operating files";
+    root.querySelector("#identity-kind")!.textContent = receipt.identity_count === 1 ? "Identity file" : "Identity files";
+    sourceName.textContent = receipt.base_name;
+    sourceRevision.textContent = seed.slice(0, 7);
+    sourceRevision.title = seed;
     playbookCount.textContent = String(receipt.playbook_count);
     const packFiles = countPackFiles(receipt);
     playbookNote.textContent = packFiles > 0 && packFiles <= receipt.playbook_count
       ? `${receipt.playbook_count - packFiles} from template + ${packFiles} from packs`
-      : base?.start === "blank" ? "Starter files" : "Copied from the template";
+      : base?.start === "blank" ? "Starter files" : "Instructions and workflows copied";
     identityCount.textContent = String(receipt.identity_count);
     identityNote.textContent = `Written for this ${base?.kind ?? "company"}`;
     privateCount.textContent = String(receipt.skipped_private_count);
@@ -199,6 +218,8 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
     namesStatus.hidden = base?.start === "blank";
     checkForUpdates.hidden = base?.start === "blank";
+    repoLink.classList.toggle("primary", checkForUpdates.hidden);
+    repoLink.classList.toggle("text-action", !checkForUpdates.hidden);
     packPanel.hidden = base?.kind === "project" || (!packsInstalled && errors !== 0);
     packStatus.textContent = "";
     syncPackButtons();
@@ -208,6 +229,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   function renderResult(result: ForkOutput, nextConfirmation?: Confirmation, canReview = result.status === "cancelled") {
     const { status, message, receipt } = result;
     const completed = status === "forked";
+    edition.textContent = "Fork setup";
     stagedAnswers = undefined;
     confirmation = completed ? undefined : nextConfirmation;
     forkTitle.textContent = (confirmation || canReview) && selectedBase ? setupTitle(selectedBase) : forkTitles[status];
@@ -226,7 +248,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     createForkButton.textContent = "Create private repo on GitHub";
     receiptPanel.hidden = !completed || !receipt;
     previewError.textContent = "";
-    formLabel.textContent = confirmation ? `Open ${selectedBase?.kind ?? "client"} details` : "Open preview form";
+    formLabel.textContent = confirmation ? "Identity details" : "Preview form";
     submitFork.textContent = confirmation ? "Review details" : "Preview fork";
     if (completed && receipt) renderReceipt(receipt);
   }
@@ -328,6 +350,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   checkForUpdates.addEventListener("click", () => {
     if (!currentReceipt || receiptPanel.hidden || checkForUpdates.disabled) return;
+    forkMasthead.hidden = true;
     forkHeader.hidden = true;
     receiptPanel.hidden = true;
     if (navigation) navigation.hidden = true;
@@ -338,6 +361,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
   backFromUpdate.addEventListener("click", () => {
     if (backFromUpdate.disabled || updateCard.hidden) return;
     updateCard.hidden = true;
+    forkMasthead.hidden = false;
     forkHeader.hidden = false;
     receiptPanel.hidden = false;
     if (navigation) navigation.hidden = false;
@@ -356,6 +380,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const { client_name, owner_and_voice, about } = answers.data;
     if (confirmation && selectedBase) {
       stagedAnswers = answers.data;
+      edition.textContent = "Creation review";
       forkTitle.textContent = selectedBase.kind === "project" ? "Review project details" : "Review client details";
       const source = selectedBase.start === "blank" ? "" : ` using the ${seedLabel(selectedBase)} template`;
       forkMessage.textContent = `Create a private GitHub repository for ${client_name}${source}.`;

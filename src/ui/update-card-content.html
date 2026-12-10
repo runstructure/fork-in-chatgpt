@@ -1,11 +1,17 @@
+<div class="masthead"><!-- brand --><span class="edition">Upstream sync</span>
+  <button id="back-from-update" type="button" class="action text-action back" hidden>Back to fork receipt</button>
+</div>
 <header class="flow">
   <h1 id="update-title" tabindex="-1">Upstream update</h1>
   <p id="update-status" class="muted" role="status">Waiting for the update diff…</p>
 </header>
 <section id="review" class="stack" aria-label="Review upstream changes" hidden>
-  <p id="update-source"></p>
-  <div class="row">
-    <span id="excluded-records" class="badge"></span>
+  <dl class="update-route">
+    <div><dt class="eyebrow">Upstream</dt><dd id="update-source"></dd></div>
+    <div><dt class="eyebrow">Destination fork</dt><dd id="update-destination"></dd></div>
+  </dl>
+  <div class="row privacy-summary">
+    <span class="badge excluded-count"><i class="lock" aria-hidden="true"></i><span id="excluded-records"></span></span>
     <span id="update-notifications" class="badge" hidden></span>
   </div>
   <div id="review-files" class="stack"></div>
@@ -18,12 +24,13 @@
       <span id="apply-spinner" aria-hidden="true" hidden></span>
       <span id="apply-label">Take the update</span>
     </button>
-    <button id="dismiss-update" class="action" type="button" disabled>Not now</button>
+    <button id="dismiss-update" class="action text-action" type="button" disabled>Not now</button>
   </div>
 </section>
 <button id="refresh-update" class="action" type="button" hidden disabled>Refresh update</button>
 <section id="ledger" class="stack ledger" aria-label="Commit details" hidden>
-  <div class="row">
+  <div class="ledger-result flow">
+    <span class="eyebrow">Destination commit</span>
     <a id="destination-commit" target="_blank" rel="noopener noreferrer"></a>
     <span id="ledger-checks" class="badge"></span>
   </div>

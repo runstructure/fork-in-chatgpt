@@ -14,7 +14,8 @@ export function mountUpdateCard(app: App, root: HTMLElement) {
   const title = root.querySelector<HTMLHeadingElement>("#update-title")!;
   const status = root.querySelector<HTMLParagraphElement>("#update-status")!;
   const review = root.querySelector<HTMLElement>("#review")!;
-  const updateSource = root.querySelector<HTMLParagraphElement>("#update-source")!;
+  const updateSource = root.querySelector<HTMLElement>("#update-source")!;
+  const updateDestination = root.querySelector<HTMLElement>("#update-destination")!;
   const excludedRecords = root.querySelector<HTMLSpanElement>("#excluded-records")!;
   const reviewNotifications = root.querySelector<HTMLSpanElement>("#update-notifications")!;
   const reviewFiles = root.querySelector<HTMLDivElement>("#review-files")!;
@@ -81,16 +82,22 @@ export function mountUpdateCard(app: App, root: HTMLElement) {
     path.append(filename);
 
     const disposition = document.createElement("p");
-    disposition.className = "muted";
+    disposition.className = "disposition";
     disposition.textContent = skipped
       ? `${changeLabels[file.change]} upstream · ${file.explanation || localEditExplanation}`
       : changeLabels[file.change];
-    card.append(path, disposition);
+    card.append(disposition, path);
 
     if (file.diff_lines.length) {
       const patch = document.createElement("pre");
       patch.className = "patch";
-      patch.textContent = file.diff_lines.join("\n");
+      for (const line of file.diff_lines) {
+        const row = document.createElement("span");
+        row.textContent = line;
+        if (line.startsWith("+")) row.className = "addition";
+        if (line.startsWith("-")) row.className = "removal";
+        patch.append(row);
+      }
       card.append(patch);
     }
     return card;
@@ -101,7 +108,8 @@ export function mountUpdateCard(app: App, root: HTMLElement) {
     reviewedUpdate = update;
     title.textContent = update.up_to_date ? "Company fork up to date" : "Review upstream update";
     status.textContent = message || (update.up_to_date ? "There are no new operating changes to apply." : "");
-    updateSource.textContent = `From ${update.base_name} to ${update.fork_repo}`;
+    updateSource.textContent = update.base_name;
+    updateDestination.textContent = update.fork_repo;
     excludedRecords.textContent = recordCount(update.skipped_private_count);
     reviewNotifications.hidden = update.forks_notified_count === 0;
     reviewNotifications.textContent = notificationCount(update.forks_notified_count);
