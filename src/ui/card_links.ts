@@ -1,7 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 
-export function handleCardLinks(app: App, status: HTMLElement) {
-  document.addEventListener("click", (event) => {
+export function handleCardLinks(app: App, status: HTMLElement, root: HTMLElement | Document = document) {
+  root.addEventListener("click", (event) => {
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
     if (!(link instanceof HTMLAnchorElement) || !app.getHostCapabilities()?.openLinks) return;
 

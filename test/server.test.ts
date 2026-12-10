@@ -8,7 +8,7 @@ import test from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { signStandardWebhook } from "../src/events/webhook.ts";
 import { DEMO_BASE_REPO } from "../src/fork/bases.ts";
-import { FORK_FORM_PRESENTATION, forkAnswerDefaults } from "../src/fork/types.ts";
+import { FORK_FORM_PRESENTATION, forkAnswerDefaults, listForkableOutputSchema } from "../src/fork/types.ts";
 import type { ForkOperations } from "../src/fork_runtime.ts";
 import { createHostedMcpApp } from "../src/server.ts";
 
@@ -128,7 +128,7 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
     assert.equal(forkTool._meta?.ui?.resourceUri, "ui://structure/fork-panel");
     const listTool = toolList.find((tool) => tool.name === "list_forkable");
     assert.ok(listTool?.outputSchema);
-    assert.deepEqual(listTool._meta?.ui, { resourceUri: "ui://structure/explore" });
+    assert.deepEqual(listTool._meta?.ui, { resourceUri: "ui://structure/explore/catalog" });
     const exploreTool = toolList.find((tool) => tool.name === "explore.open");
     assert.ok(exploreTool?.outputSchema);
     assert.deepEqual(exploreTool._meta?.ui, { resourceUri: "ui://structure/explore", visibility: ["app"] });
@@ -139,14 +139,24 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
       method: "tools/call",
       params: { name: "explore.open", arguments: {} },
     });
-    const entries = (explore.json as {
-      result: { structuredContent: { entries: Array<{ name: string; availability: string; base_repo?: string }> } };
-    }).result.structuredContent.entries;
-    assert.deepEqual(entries.map((entry) => [entry.name, entry.availability, entry.base_repo]), [
-      ["Bright Smile Dental", "forkable", DEMO_BASE_REPO],
-      ["Sundial", "preview", undefined],
-      ["Alder Advisory", "preview", undefined],
+    const exploreResult = (explore.json as {
+      result: { structuredContent: unknown; content: Array<{ text: string }> };
+    }).result;
+    const { entries } = listForkableOutputSchema.parse(exploreResult.structuredContent);
+    assert.deepEqual(entries.map((entry) => [
+      entry.name, entry.availability, entry.base_repo, entry.playbook_count, entry.identity_count, entry.private_count,
+    ]), [
+      ["Bright Smile Dental", "forkable", DEMO_BASE_REPO, 28, 5, 6],
+      ["Sundial", "preview", undefined, 34, 6, undefined],
+      ["Alder Advisory", "preview", undefined, 19, 4, undefined],
+      ["Tideglass Hospitality", "preview", undefined, 0, 0, undefined],
+      ["Elm & Ink Studio", "preview", undefined, 0, 0, undefined],
+      ["Cedarline Field Services", "preview", undefined, 0, 0, undefined],
     ]);
+    assert.match(exploreResult.content[0].text, /Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records/);
+    for (const entry of entries.filter((item) => item.availability === "preview")) {
+      assert.ok(exploreResult.content[0].text.includes(`${entry.name} (preview) · ${entry.description}`));
+    }
     const catalog = await mcpPost(baseUrl, {
       jsonrpc: "2.0",
       id: 5,
@@ -596,9 +606,12 @@ test("the app confirmation is private to the UI and creates one fork on explicit
     const declined = await callFork(2, { inputResponses: { fork_answers: { action: "decline" } } });
     const declineResult = (declined.json as PreviewResult).result;
     assert.equal(declineResult.structuredContent.status, "preview");
-    assert.equal(declineResult._meta?.forkConfirmation, undefined);
     assert.equal(declineResult._meta?.reviewClientDetails, true);
     assert.match(declineResult.content[0].text, /Review client details/);
+    const declinedGrant = declineResult._meta.forkConfirmation;
+    assert.ok(declinedGrant.token);
+    assert.doesNotMatch(JSON.stringify([declineResult.structuredContent, declineResult.content]), new RegExp(declinedGrant.token));
+    assert.equal(writes, 0);
 
     const inCard = await callFork(3, {}, { [FORK_FORM_PRESENTATION]: "in-card" });
     const { result } = inCard.json as PreviewResult;

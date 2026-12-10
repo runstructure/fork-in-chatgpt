@@ -16,8 +16,13 @@ authentication set to **None**.
    a read-only install check.
 3. To verify the starter prompt, choose **Try now** and send “Show me the
    company playbooks I can fork.” Bright Smile Dental is forkable and shows
-   28 playbook files, 5 identity files, and 6 private records. Sundial and
-   Alder Advisory are previews.
+   28 playbook files, 5 identity files, and 6 private records. The other
+   companies are previews. **Search playbooks and packs** identifies the
+   current gallery. Use the starter prompt in a fresh Work chat if the desktop
+   sidebar has kept an earlier gallery open.
+4. Search for **GTM Pack** or **outbound** to find the marketing pack. Choose
+   **Install on a fork**, enter the destination repository, and use
+   **Install GTM Pack** when ready. The result links to the destination commit.
 
 ## One-minute recording
 

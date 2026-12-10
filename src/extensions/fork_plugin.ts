@@ -38,6 +38,7 @@ import type { McpServerExtension } from "../mcp/server.ts";
 const FORK_PANEL_URI = "ui://structure/fork-panel";
 const UPDATE_CARD_URI = "ui://structure/update-card";
 const EXPLORE_URI = "ui://structure/explore";
+const EXPLORE_CHAT_URI = "ui://structure/explore/catalog";
 const FORM_KEY = "fork_answers";
 const formSchema = {
   type: "object",
@@ -96,16 +97,41 @@ const catalog: ListForkableOutput = {
       playbook_count: 19,
       identity_count: 4,
     },
+    {
+      name: "Tideglass Hospitality",
+      description: "Guest check-in, room turnover, and shift handoffs for a small inn.",
+      availability: "preview",
+      playbook_count: 0,
+      identity_count: 0,
+    },
+    {
+      name: "Elm & Ink Studio",
+      description: "Creative briefs, design reviews, and asset handoffs for a branding studio.",
+      availability: "preview",
+      playbook_count: 0,
+      identity_count: 0,
+    },
+    {
+      name: "Cedarline Field Services",
+      description: "Service dispatch, site checks, and work-order closeout for a field service team.",
+      availability: "preview",
+      playbook_count: 0,
+      identity_count: 0,
+    },
   ],
 };
 
 function listCatalog() {
+  const text = catalog.entries.map((entry) => {
+    if (entry.availability === "preview") return `${entry.name} (preview) · ${entry.description}`;
+
+    const counts = [`${entry.playbook_count} playbook files`, `${entry.identity_count} identity files`];
+    if (entry.private_count !== undefined) counts.push(`${entry.private_count} private records`);
+    return [entry.name, ...counts].join(" · ");
+  }).join("\n");
   return {
     structuredContent: catalog,
-    content: [{
-      type: "text" as const,
-      text: "Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records. Sundial and Alder Advisory are previews.",
-    }],
+    content: [{ type: "text" as const, text }],
   };
 }
 
@@ -132,14 +158,17 @@ function forkResult(result: ForkOutput, confirmation?: { url: string; token: str
   };
 }
 
-function forkPreview(confirmation?: { url: string; token: string }) {
-  return forkResult({
+function forkPreview(confirmation?: { url: string; token: string }, requiresReview = false) {
+  const result = forkResult({
     status: "preview",
     client_name: forkAnswerDefaults.client_name,
-    message: confirmation
-      ? "The prefilled client details are ready in the fork card. Review them before selecting Create fork."
-      : "The prefilled client details are ready to preview in the fork card.",
+    message: requiresReview
+      ? "Select Review client details in the fork card to continue setup."
+      : confirmation
+        ? "The prefilled client details are ready in the fork card. Review them before selecting Create fork."
+        : "The prefilled client details are ready to preview in the fork card.",
   }, confirmation);
+  return requiresReview ? { ...result, _meta: { ...result._meta, reviewClientDetails: true } } : result;
 }
 
 const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema, typeof forkOutputSchema> => async (
@@ -202,16 +231,8 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
     if (confirmation) return forkPreview(confirmation);
   }
   if (submission.data.action !== "accept") {
-    if (runtime?.config.githubToken) {
-      return {
-        ...forkResult({
-          status: "preview",
-          client_name: forkAnswerDefaults.client_name,
-          message: "Select Review client details in the fork card to continue setup.",
-        }),
-        _meta: { reviewClientDetails: true },
-      };
-    }
+    const confirmation = runtime?.issueConfirmation();
+    if (confirmation) return forkPreview(confirmation, true);
     return forkResult({ status: "cancelled", message: "Fork cancelled." });
   }
   if (runtime) return forkResult(await runtime.fork(submission.data.content));
@@ -232,7 +253,8 @@ function registerPanel(server: McpServer, name: string, title: string, uri: stri
       "openai/widgetCSP": { connect_domains: [connectOrigin] },
     }),
   };
-  server.registerResource(`structure-${name}`, uri, {
+  const resourceName = `structure-${new URL(uri).pathname.slice(1).replaceAll("/", "-")}`;
+  server.registerResource(resourceName, uri, {
     title,
     mimeType: RESOURCE_MIME_TYPE,
     _meta: meta,
@@ -253,6 +275,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       const confirmationOrigin = new URL(config.publicBaseUrl).origin;
       registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, confirmationOrigin);
       registerPanel(server, "explore", "Company Explore", EXPLORE_URI, confirmationOrigin);
+      registerPanel(server, "explore", "Company Explore", EXPLORE_CHAT_URI, confirmationOrigin);
       if (runtime) registerPanel(server, "update-card", "Structure Update", UPDATE_CARD_URI);
 
       registerAppTool(server, "explore.open", {
@@ -273,7 +296,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
         inputSchema: listForkableInputSchema,
         outputSchema: listForkableOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-        _meta: { ui: { resourceUri: EXPLORE_URI } },
+        _meta: { ui: { resourceUri: EXPLORE_CHAT_URI } },
       }, listCatalog);
 
       registerAppTool(server, "fork", {

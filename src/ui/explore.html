@@ -13,8 +13,17 @@
           <h1>Company Explore</h1>
           <p class="muted">Fork a company’s playbook. Private client records stay behind.</p>
         </header>
+        <div class="flow explore-search">
+          <label for="explore-search">Search playbooks and packs</label>
+          <input id="explore-search" type="search" placeholder="Try dental or outbound" autocomplete="off" aria-controls="explore-companies explore-packs">
+        </div>
         <p id="gallery-status" class="muted" role="status">Loading companies…</p>
-        <div id="gallery" class="explore-gallery"></div>
+        <section id="explore-companies" class="stack" aria-labelledby="playbooks-title" hidden>
+          <h2 id="playbooks-title">Company playbooks</h2>
+          <div id="gallery" class="explore-gallery"></div>
+        </section>
+        <section id="explore-packs" class="stack"></section>
+        <p id="search-status" class="muted" role="status"></p>
       </main>
       <section id="fork-panel" class="surface" aria-labelledby="fork-title" hidden>
         <div class="flow">
@@ -31,7 +40,7 @@
       <article class="explore-card">
         <div class="flow">
           <p class="company-availability"></p>
-          <h2></h2>
+          <h3></h3>
           <p class="company-description muted"></p>
         </div>
         <p class="row company-counts"></p>

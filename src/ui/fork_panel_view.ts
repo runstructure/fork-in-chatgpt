@@ -7,13 +7,13 @@ import {
   forkAnswerDefaults,
   forkAnswersSchema,
   forkOutputSchema,
-  installPackOutputSchema,
   listForkableOutputSchema,
   type ForkOutput,
   type ForkReceipt,
   type InstallPackInput,
 } from "../fork/types.ts";
 import { handleCardLinks } from "./card_links.ts";
+import { formatGtmPackCounts, GTM_PACK_ID, readGtmPackResult } from "./gtm_pack.ts";
 
 const forkTitles = {
   preview: "Fork preview",
@@ -63,9 +63,6 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   const navigation = root.querySelector<HTMLFieldSetElement>("#fork-navigation");
 
-  const gtmPackId = "gtm-outbound";
-  const gtmFileCount = 4;
-
   let connected = false;
   let confirmation: Confirmation | undefined;
   let openingDetails = false;
@@ -92,7 +89,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function renderReceipt(receipt: ForkReceipt) {
     currentReceipt = receipt;
-    const packInstalled = receipt.pack_ids.includes(gtmPackId);
+    const packInstalled = receipt.pack_ids.includes(GTM_PACK_ID);
     forkTitle.textContent = `${receipt.client_name} forked`;
     playbookCount.textContent = String(receipt.playbook_count);
     playbookNote.textContent = packInstalled ? "Playbook files" : "Playbook files copied";
@@ -117,9 +114,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     installPackButton.hidden = packInstalled;
     packSummary.hidden = !packInstalled;
     if (packInstalled) {
-      const total = receipt.playbook_count;
-      const breakdown = total >= gtmFileCount ? `${total - gtmFileCount} base + ${gtmFileCount} GTM = ` : "";
-      packSummary.textContent = `${breakdown}${total} playbook · ${checkErrors}`;
+      packSummary.textContent = formatGtmPackCounts(receipt);
       packSummary.className = errors === 0 ? "badge verified" : "badge attention";
     }
     packStatus.textContent = "";
@@ -131,10 +126,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const completed = status === "forked";
     confirmation = completed ? undefined : nextConfirmation;
     forkTitle.textContent = confirmation || canReview ? "Fork a company" : forkTitles[status];
-    forkMessage.textContent = confirmation
+    forkMessage.textContent = confirmation && !canReview
       ? "Confirm the client details to create a new repository from the playbook."
       : message;
-    previewDetails.open = Boolean(confirmation);
+    previewDetails.open = Boolean(confirmation) && !canReview;
     previewDetails.hidden = completed || canReview;
     reviewDetails.hidden = !canReview;
     catalogPanel.hidden = completed || canReview || !showCatalog;
@@ -148,11 +143,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   function renderPackResult(structuredContent: unknown, isError?: boolean): boolean {
     if (isError) return false;
-    const result = installPackOutputSchema.safeParse(structuredContent);
-    if (!result.success) return false;
-    const { receipt, message } = result.data;
-    if (!receipt.pack_ids.includes(gtmPackId) || receipt.playbook_count < gtmFileCount) return false;
-    if (currentReceipt && receipt.fork_repo.toLowerCase() !== currentReceipt.fork_repo.toLowerCase()) return false;
+    const result = readGtmPackResult(structuredContent, currentReceipt?.fork_repo);
+    if (!result) return false;
+    const { receipt, message } = result;
 
     renderResult({ status: "forked", message, receipt });
     return true;
@@ -164,7 +157,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     forkMessage.textContent = "Waiting for the fork result…";
   }
 
-  function receiveResult({ structuredContent, isError, _meta }: Awaited<ReturnType<App["callServerTool"]>>) {
+  function receiveResult(
+    { structuredContent, isError, _meta }: Awaited<ReturnType<App["callServerTool"]>>,
+    showForm = false,
+  ) {
     if (submitting || renderPackResult(structuredContent, isError) || !receiptPanel.hidden) return;
 
     const parsed = forkOutputSchema.safeParse(structuredContent);
@@ -176,8 +172,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const result = parsed.data;
     const offered = _meta?.forkConfirmation;
     const nextConfirmation = readConfirmation(offered);
-    renderResult(result, nextConfirmation, !nextConfirmation &&
-      (result.status === "cancelled" || (result.status === "preview" && _meta?.reviewClientDetails === true)));
+    if (nextConfirmation && nextConfirmation.token === confirmation?.token && previewDetails.open) return;
+    const canReview = result.status === "cancelled" ||
+      (result.status === "preview" && _meta?.reviewClientDetails === true);
+    renderResult(result, nextConfirmation, canReview && (showForm !== true || !nextConfirmation));
     if (result.status !== "forked" && offered !== undefined && !nextConfirmation) {
       forkMessage.textContent = "The confirmation link is invalid. You can still preview your client details here.";
     }
@@ -190,9 +188,9 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
 
   installPackButton.addEventListener("click", async () => {
     const receipt = currentReceipt;
-    if (!connected || installingPack || !receipt || receipt.check_errors !== 0 || receipt.pack_ids.includes(gtmPackId)) return;
+    if (!connected || installingPack || !receipt || receipt.check_errors !== 0 || receipt.pack_ids.includes(GTM_PACK_ID)) return;
 
-    const args: InstallPackInput = { fork_repo: receipt.fork_repo, pack_id: gtmPackId };
+    const args: InstallPackInput = { fork_repo: receipt.fork_repo, pack_id: GTM_PACK_ID };
     installingPack = true;
     if (navigation) navigation.disabled = true;
     packStatus.className = "muted";
@@ -203,7 +201,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       const result = await app.callServerTool({ name: "install_pack", arguments: args });
       if (!renderPackResult(result.structuredContent, result.isError)) throw new Error("Invalid install_pack result");
     } catch {
-      if (!currentReceipt?.pack_ids.includes(gtmPackId)) {
+      if (!currentReceipt?.pack_ids.includes(GTM_PACK_ID)) {
         packStatus.className = "error";
         packStatus.textContent = "Couldn’t verify the GTM Pack install. Try again.";
       }
@@ -262,7 +260,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
       });
 
       if ([401, 403, 409, 410].includes(response.status)) {
-        renderResult({ status: "unavailable", message: "This confirmation is no longer valid. Open Fork again for a fresh form." });
+        renderResult({ status: "unavailable", message: "This confirmation expired. Select Review client details for a fresh form." }, undefined, true);
         return;
       }
 
@@ -324,15 +322,20 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
   });
 
-  handleCardLinks(app, linkStatus);
+  handleCardLinks(app, linkStatus, root);
+
+  function showClientDetails(prepared: Confirmation) {
+    renderResult({ status: "preview", message: "Review the prefilled client details." }, prepared);
+    forkTitle.focus();
+  }
 
   async function openDetails(baseRepo: string) {
     if (!connected || openingDetails || submitting) return;
+    previewForm.reset();
+    currentReceipt = undefined;
     openingDetails = true;
     reviewDetails.disabled = true;
     if (navigation) navigation.disabled = true;
-    previewForm.reset();
-    currentReceipt = undefined;
     renderResult({ status: "preview", message: "Opening the client details…" });
     forkTitle.textContent = "Fork a company";
     previewDetails.hidden = true;
@@ -345,7 +348,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
         _meta: { [FORK_FORM_PRESENTATION]: "in-card" },
       });
       if (result.isError) throw new Error("The fork form could not be opened");
-      receiveResult(result);
+      receiveResult(result, true);
       if (!confirmation && !previewDetails.hidden) previewDetails.open = true;
     } catch {
       renderResult({ status: "cancelled", message: "Couldn’t open the form. Select Review client details to try again." });
@@ -356,7 +359,10 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     }
   }
 
-  reviewDetails.addEventListener("click", () => void openDetails(DEMO_BASE_REPO));
+  reviewDetails.addEventListener("click", () => {
+    if (confirmation) showClientDetails(confirmation);
+    else void openDetails(DEMO_BASE_REPO);
+  });
 
   function connectionReady() {
     connected = true;
