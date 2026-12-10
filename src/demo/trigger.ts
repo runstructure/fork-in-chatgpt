@@ -160,7 +160,7 @@ export async function handleDemoTrigger(config: ServerConfig, body: unknown): Pr
     const result = await graphql<{ createCommitOnBranch?: { commit?: { oid: string } } }>(
       token, writeCommit, {
         input: {
-          branch: { repositoryNameWithOwner: DEMO_BASE_REPO, refName: "refs/heads/main" },
+          branch: { repositoryNameWithOwner: DEMO_BASE_REPO, branchName: "main" },
           expectedHeadOid: current.headSha,
           message: { headline: commitHeadline },
           fileChanges: { additions },

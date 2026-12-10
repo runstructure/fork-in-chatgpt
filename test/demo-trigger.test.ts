@@ -14,7 +14,7 @@ const improvement = "Open with the single number that moved most this week.";
 
 type Addition = { path: string; contents: string };
 type Mutation = {
-  branch: { repositoryNameWithOwner: string; refName: string };
+  branch: { repositoryNameWithOwner: string; branchName: string };
   expectedHeadOid: string;
   message: { headline: string };
   fileChanges: { additions: Addition[] };
@@ -89,7 +89,7 @@ test("the phone trigger writes exactly two files to the allowlisted branch in on
   assert.equal(remote.attempted, 1);
   assert.deepEqual(remote.pushed?.branch, {
     repositoryNameWithOwner: DEMO_BASE_REPO,
-    refName: "refs/heads/main",
+    branchName: "main",
   });
   assert.equal(remote.pushed?.expectedHeadOid, firstHead);
   const additions = remote.pushed?.fileChanges.additions ?? [];
