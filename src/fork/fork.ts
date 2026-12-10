@@ -5,6 +5,7 @@ import {
 } from "./classify.ts";
 import { IDENTITY_FILES, mentionsOriginal, newIdentity, resetStructureName } from "./identity.ts";
 import { creationDescription, creationId, manifestText, MANIFEST_PATH, readForkRevision, resolveSeed } from "./manifest.ts";
+import { readInstalledPackReceipt } from "./pack.ts";
 import {
   api, apiStatus, branchHead, checkedBranch, commitAll, compileAndCheck, DEMO_BASE_NAME, DEMO_ORG, DEMO_SEED_TAG, demoBase,
   fetchSnapshot, initGit, LEGACY_DEMO_FORK, pushWithLease, readGitText, readGitTree, repoInfo, withWorkspace, writeText,
@@ -108,7 +109,7 @@ export async function createFork(config: ServerConfig, baseRepo: string, input: 
           if (!("creation_id" in found.manifest) || found.manifest.creation_id !== id) {
             throw new Error("Unexpected fork provenance.");
           }
-          return receipt(found.sha);
+          return (await readInstalledPackReceipt(config, found)) ?? receipt(found.sha);
         };
         if (info) {
           const existing = await existingHead(info.default_branch);

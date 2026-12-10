@@ -16,6 +16,7 @@ const manifestFields = {
   base_tag: z.literal(DEMO_SEED_TAG),
   forked_at: z.iso.datetime(),
   bands: z.strictObject({ runs: count, identity: count, excluded_private: count }),
+  pack_ids: z.array(z.literal("gtm-outbound")).optional(),
 };
 const legacyManifestSchema = z.strictObject(manifestFields);
 const createdManifestSchema = z.strictObject({
@@ -23,7 +24,6 @@ const createdManifestSchema = z.strictObject({
   fork_repo: z.string(),
   client_name: z.string().min(1).max(100),
   creation_id: z.string().regex(/^[a-f0-9]{64}$/),
-  pack_ids: z.array(z.literal("gtm-outbound")).optional(),
 });
 type CreatedManifest = z.infer<typeof createdManifestSchema>;
 export type ForkManifest = z.infer<typeof legacyManifestSchema> | CreatedManifest;
