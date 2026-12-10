@@ -1,6 +1,9 @@
 #update-card:has(#review:not([hidden])) { border-color: #0f172a; }
 #update-card:has(#ledger:not([hidden])) { border-color: #15803d; }
 
+#review-revisions { font-size: 13px; }
+#review-revisions dt { font-weight: 650; }
+
 .review-file {
   padding: 10px 12px;
   border: 1px solid #cbd5e1;

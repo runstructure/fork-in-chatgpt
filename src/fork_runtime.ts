@@ -12,6 +12,8 @@ import {
   type ForkOutput,
   type ForkReceipt,
   type GetUpdateOutput,
+  type InstallPackInput,
+  type InstallPackOutput,
 } from "./fork/types.ts";
 
 type BaseChanges = Pick<BaseUpdatedPayload,
@@ -22,6 +24,7 @@ export interface ForkOperations {
   createFork(config: ServerConfig, repo: string, answers: ForkAnswers): Promise<ForkReceipt>;
   getUpdate(config: ServerConfig, repo: string): Promise<GetUpdateOutput>;
   applyUpdate(config: ServerConfig, input: ApplyUpdateInput): Promise<ApplyUpdateOutput>;
+  installPack?(config: ServerConfig, input: InstallPackInput): Promise<InstallPackOutput>;
   getBaseChanges(config: ServerConfig, repo: string, before: string, after: string): Promise<BaseChanges>;
   getForkProvenance(config: ServerConfig, repo: string): Promise<{
     base_repo: string;

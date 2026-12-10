@@ -25,6 +25,15 @@ fork.” Open Structure from the sidebar when Company Explore is available.
    `pushed` or `already_pushed` and the commit URL. Both statuses identify
    the same push until the next reset.
 
+## Review an update on demand
+
+After the demo push, ask Structure in the Maple Vet Work chat to review the
+upstream playbook changes for `runstructure/maple-vet`. The review uses
+`get_update` and shows the shareable diff, the count of excluded records, and
+both pinned commits. Review the card before clicking **Take the update**.
+Use the resulting ledger to verify the destination commit and zero upstream
+record files added. Describe this flow as an on-demand review.
+
 ## Reset between takes
 
 Wait for any pending update to finish and pause phone taps until the reset

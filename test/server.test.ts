@@ -113,17 +113,38 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
         name: string;
         inputSchema: { properties: Record<string, unknown> };
         outputSchema?: object;
-        _meta?: { ui?: { resourceUri?: string } };
+        _meta?: {
+          ui?: { resourceUri?: string; visibility?: string[] };
+          "openai/ui"?: { entrypoints?: Array<{ type: string }> };
+        };
       }> };
     }).result.tools;
     assert.deepEqual(toolList.map((tool) => tool.name).sort(), [
-      "check", "fork", "list_forkable", "propose", "status",
+      "check", "explore.open", "fork", "list_forkable", "propose", "status",
     ]);
     const forkTool = toolList.find((tool) => tool.name === "fork");
     assert.ok(forkTool?.outputSchema);
     assert.deepEqual(Object.keys(forkTool.inputSchema.properties), ["base_repo"]);
     assert.equal(forkTool._meta?.ui?.resourceUri, "ui://structure/fork-panel");
     assert.ok(toolList.find((tool) => tool.name === "list_forkable")?.outputSchema);
+    const exploreTool = toolList.find((tool) => tool.name === "explore.open");
+    assert.ok(exploreTool?.outputSchema);
+    assert.deepEqual(exploreTool._meta?.ui, { resourceUri: "ui://structure/explore", visibility: ["app"] });
+    assert.deepEqual(exploreTool._meta?.["openai/ui"]?.entrypoints, [{ type: "global" }]);
+    const explore = await mcpPost(baseUrl, {
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "explore.open", arguments: {} },
+    });
+    const entries = (explore.json as {
+      result: { structuredContent: { entries: Array<{ name: string; availability: string; base_repo?: string }> } };
+    }).result.structuredContent.entries;
+    assert.deepEqual(entries.map((entry) => [entry.name, entry.availability, entry.base_repo]), [
+      ["Bright Smile Dental", "forkable", DEMO_BASE_REPO],
+      ["Sundial", "preview", undefined],
+      ["Alder Advisory", "preview", undefined],
+    ]);
 
     const events = await mcpPost(baseUrl, {
       jsonrpc: "2.0",
@@ -575,6 +596,59 @@ test("the app confirmation is private to the UI and creates one fork on explicit
     assert.deepEqual(results[0], results[1]);
     assert.equal((await confirm(token, { ...forkAnswerDefaults, client_name: "Different client" })).status, 409);
     assert.equal(writes, 1);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("install_pack shares the fork panel and returns the updated typed receipt", async () => {
+  const forkRepo = "runstructure/maple-vet";
+  const forkOperations = mockForkOperations({
+    async installPack(_config, input) {
+      assert.deepEqual(input, { fork_repo: forkRepo, pack_id: "gtm-outbound" });
+      return {
+        status: "installed",
+        message: "Installed GTM Pack.",
+        installed_files: [
+          "departments/marketing/mission.md", "departments/marketing/processes/research.md",
+          "departments/marketing/processes/outreach.md", "departments/marketing/processes/review.md",
+        ],
+        receipt: {
+          base_repo: DEMO_BASE_REPO,
+          base_name: "Bright Smile Dental",
+          base_sha: "a".repeat(40),
+          fork_repo: forkRepo,
+          fork_url: `https://github.com/${forkRepo}`,
+          fork_commit_sha: "b".repeat(40),
+          client_name: "Maple Vet Clinic",
+          playbook_count: 32,
+          identity_count: 5,
+          skipped_private_count: 6,
+          check_errors: 0,
+          still_mentions_original: [],
+          pack_ids: ["gtm-outbound"],
+        },
+      };
+    },
+  });
+  const { baseUrl, cleanup } = await startTestServer({}, { forkOperations });
+  try {
+    const listed = await mcpPost(baseUrl, { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+    const tool = (listed.json as {
+      result: { tools: Array<{ name: string; _meta?: { ui: { resourceUri: string } } }> };
+    }).result.tools.find((entry) => entry.name === "install_pack");
+    assert.equal(tool?._meta?.ui.resourceUri, "ui://structure/fork-panel");
+    const result = await mcpPost(baseUrl, {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "install_pack", arguments: { fork_repo: forkRepo, pack_id: "gtm-outbound" } },
+    });
+    const receipt = (result.json as {
+      result: { structuredContent: { installed_files: string[]; receipt: { playbook_count: number } } };
+    }).result.structuredContent;
+    assert.equal(receipt.installed_files.length, 4);
+    assert.equal(receipt.receipt.playbook_count, 32);
   } finally {
     await cleanup();
   }

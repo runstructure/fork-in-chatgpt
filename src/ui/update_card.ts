@@ -19,6 +19,9 @@ const updateSource = document.querySelector<HTMLParagraphElement>("#update-sourc
 const excludedRecords = document.querySelector<HTMLSpanElement>("#excluded-records")!;
 const reviewNotifications = document.querySelector<HTMLSpanElement>("#update-notifications")!;
 const reviewFiles = document.querySelector<HTMLDivElement>("#review-files")!;
+const reviewRevisions = document.querySelector<HTMLDListElement>("#review-revisions")!;
+const reviewBaseSha = document.querySelector<HTMLElement>("#review-base-sha")!;
+const reviewForkSha = document.querySelector<HTMLElement>("#review-fork-sha")!;
 const reviewActions = document.querySelector<HTMLDivElement>("#review-actions")!;
 const applyButton = document.querySelector<HTMLButtonElement>("#apply-update")!;
 const dismissButton = document.querySelector<HTMLButtonElement>("#dismiss-update")!;
@@ -100,6 +103,9 @@ function renderReview(update: GetUpdateOutput, message = "") {
   reviewNotifications.hidden = update.forks_notified_count === 0;
   reviewNotifications.textContent = notificationCount(update.forks_notified_count);
   reviewFiles.replaceChildren(...update.changed_runs_files.map(renderFile));
+  reviewBaseSha.textContent = update.base_sha;
+  reviewForkSha.textContent = update.fork_sha;
+  reviewRevisions.hidden = update.up_to_date;
   review.hidden = false;
   reviewActions.hidden = update.up_to_date;
   refreshButton.hidden = true;

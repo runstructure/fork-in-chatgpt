@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "structure-fork",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fork a company playbook and review upstream updates in ChatGPT.",
   "author": { "name": "Structure" },
   "extensions": {

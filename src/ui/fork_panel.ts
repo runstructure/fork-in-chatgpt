@@ -295,7 +295,8 @@ listButton.addEventListener("click", async () => {
     const catalog = listForkableOutputSchema.safeParse(result.structuredContent);
     if (result.isError || !catalog.success) throw new Error("Invalid list_forkable result");
 
-    for (const entry of catalog.data.entries) {
+    const forkableEntries = catalog.data.entries.filter((entry) => entry.availability === "forkable");
+    for (const entry of forkableEntries) {
       const item = document.createElement("li");
       const name = document.createElement("strong");
       const counts = document.createElement("p");
@@ -307,7 +308,7 @@ listButton.addEventListener("click", async () => {
       catalogEntries.append(item);
     }
 
-    const count = catalog.data.entries.length;
+    const count = forkableEntries.length;
     catalogEntries.hidden = count === 0;
     catalogStatus.textContent = count === 1 ? "1 forkable company" : `${count} forkable companies`;
   } catch {

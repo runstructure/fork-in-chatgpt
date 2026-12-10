@@ -15,12 +15,16 @@ import {
   baseUpdatedPayloadSchema,
   applyUpdateInputSchema,
   applyUpdateOutputSchema,
+  exploreOpenInputSchema,
+  exploreOpenOutputSchema,
   forkAnswerDefaults,
   forkAnswersSchema,
   forkInputSchema,
   forkOutputSchema,
   getUpdateInputSchema,
   getUpdateOutputSchema,
+  installPackInputSchema,
+  installPackOutputSchema,
   listForkableInputSchema,
   listForkableOutputSchema,
   type ForkOutput,
@@ -32,6 +36,7 @@ import type { McpServerExtension } from "../mcp/server.ts";
 
 const FORK_PANEL_URI = "ui://structure/fork-panel";
 const UPDATE_CARD_URI = "ui://structure/update-card";
+const EXPLORE_URI = "ui://structure/explore";
 const FORM_KEY = "fork_answers";
 const formSchema = {
   type: "object",
@@ -66,16 +71,42 @@ const submissionSchema = z.discriminatedUnion("action", [
 ]);
 
 const catalog: ListForkableOutput = {
-  entries: [{
-    name: "Bright Smile Dental",
-    description: "Client intake, kickoff, and weekly update playbook.",
-    availability: "forkable",
-    base_repo: DEMO_BASE_REPO,
-    playbook_count: 28,
-    identity_count: 5,
-    private_count: 6,
-  }],
+  entries: [
+    {
+      name: "Bright Smile Dental",
+      description: "Client intake, kickoff, and weekly update playbook.",
+      availability: "forkable",
+      base_repo: DEMO_BASE_REPO,
+      playbook_count: 28,
+      identity_count: 5,
+      private_count: 6,
+    },
+    {
+      name: "Sundial",
+      description: "Operating routines for a four-department software company.",
+      availability: "preview",
+      playbook_count: 34,
+      identity_count: 6,
+    },
+    {
+      name: "Alder Advisory",
+      description: "Roles, briefs, and review steps for a boutique consultancy.",
+      availability: "preview",
+      playbook_count: 19,
+      identity_count: 4,
+    },
+  ],
 };
+
+function listCatalog() {
+  return {
+    structuredContent: catalog,
+    content: [{
+      type: "text" as const,
+      text: "Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records. Sundial and Alder Advisory are previews.",
+    }],
+  };
+}
 
 // ext-apps types this metadata wrapper against the v1 SDK. At runtime it
 // forwards the unchanged handler and schemas to the v2 SDK's registerTool.
@@ -196,7 +227,20 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
     name: "structure-fork",
     register({ server, config }) {
       registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, new URL(config.publicBaseUrl).origin);
+      registerPanel(server, "explore", "Company Explore", EXPLORE_URI);
       if (runtime) registerPanel(server, "update-card", "Structure Update", UPDATE_CARD_URI);
+
+      registerAppTool(server, "explore.open", {
+        title: "Company Explore",
+        description: "Browse company playbooks and open a new client fork.",
+        inputSchema: exploreOpenInputSchema,
+        outputSchema: exploreOpenOutputSchema,
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        _meta: {
+          ui: { resourceUri: EXPLORE_URI, visibility: ["app"] },
+          "openai/ui": { entrypoints: [{ type: "global" }] },
+        },
+      }, listCatalog);
 
       server.registerTool("list_forkable", {
         title: "List forkable companies",
@@ -204,13 +248,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
         inputSchema: listForkableInputSchema,
         outputSchema: listForkableOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      }, () => ({
-        structuredContent: catalog,
-        content: [{
-          type: "text",
-          text: "Bright Smile Dental · 28 playbook files · 5 identity files · 6 private records.",
-        }],
-      }));
+      }, listCatalog);
 
       registerAppTool(server, "fork", {
         title: "Fork a company",
@@ -221,6 +259,31 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
         _meta: { ui: { resourceUri: FORK_PANEL_URI } },
       }, forkHandler(runtime));
       if (!runtime) return;
+
+      const installPack = runtime.operations.installPack;
+      if (installPack) {
+        registerAppTool(server, "install_pack", {
+          title: "Install GTM Pack",
+          description: "Add four GTM playbook files to the selected fork after the user approves installation.",
+          inputSchema: installPackInputSchema,
+          outputSchema: installPackOutputSchema,
+          annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+          _meta: { ui: { resourceUri: FORK_PANEL_URI } },
+        }, async (input) => {
+          try {
+            const result = installPackOutputSchema.parse(await installPack(config, input));
+            return {
+              content: [{ type: "text", text: result.message }],
+              structuredContent: result,
+            };
+          } catch {
+            return {
+              isError: true,
+              content: [{ type: "text", text: "The GTM Pack could not be installed. Check the fork and any existing marketing files." }],
+            };
+          }
+        });
+      }
 
       registerAppTool(server, "get_update", {
         title: "Review upstream playbook update",

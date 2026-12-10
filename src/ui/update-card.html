@@ -20,6 +20,10 @@
             <span id="update-notifications" class="badge" hidden></span>
           </div>
           <div id="review-files" class="stack"></div>
+          <dl id="review-revisions" class="flow muted" aria-label="Revisions for approval" hidden>
+            <div><dt>Base revision</dt><dd><code id="review-base-sha" class="mono"></code></dd></div>
+            <div><dt>Fork revision</dt><dd><code id="review-fork-sha" class="mono"></code></dd></div>
+          </dl>
           <div id="review-actions" class="row" hidden>
             <button id="apply-update" class="action primary" type="button" disabled>Take the update</button>
             <button id="dismiss-update" class="action" type="button" disabled>Not now</button>

@@ -11,6 +11,7 @@ import { createForkPlugin, registerForkEvents } from "./extensions/fork_plugin.t
 import { isForkBaseRepo } from "./fork/bases.ts";
 import { createFork } from "./fork/fork.ts";
 import { getBaseChanges } from "./fork/github_compare.ts";
+import { installPack } from "./fork/pack.ts";
 import { applyUpdate, getForkProvenance, getUpdate } from "./fork/update.ts";
 import {
   FORK_CONFIRMATION_PATH,
@@ -401,7 +402,7 @@ const isDirectRun =
 if (isDirectRun) {
   const config = loadConfig();
   const app = createHostedMcpApp(config, {
-    forkOperations: { createFork, getUpdate, applyUpdate, getBaseChanges, getForkProvenance },
+    forkOperations: { createFork, getUpdate, applyUpdate, installPack, getBaseChanges, getForkProvenance },
     demoTrigger: handleDemoTrigger,
   });
 
