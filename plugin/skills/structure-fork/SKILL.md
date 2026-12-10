@@ -1,11 +1,12 @@
 ---
 name: structure-fork
-description: Use to start a company or project, browse or fork Structure templates, install optional workflow packs, review upstream changes, or respond to a base.updated event in Dot.
+description: Use to create Git-backed companies and projects designed for AI agents to operate from, browse Structure templates, install workflow packs, review upstream changes, or respond to a base.updated event in Dot.
 ---
 
-# Structure Fork
+# Structure
 
-- Open `genesis.open` before asking setup questions when the user wants to start a company or project. Use `kind: project` for a consulting project or client engagement. Offer the blank scaffold or a relevant template. AI Device Fleet covers equipment and services. Consulting Engagement covers one client assignment from scope through handoff. Research Sprint turns one question into a decision brief. Use the app’s explicit **Create company**, **Create project**, or **Create fork** action.
+- Describe a Structure company or project as a Git-backed workspace where agents work from documented roles or working agreements, workflows, and decisions.
+- When the goal matches a template, call `genesis.open` with `kind` and `template_repo` to recommend it in chat. For a consulting project or client engagement, use `project` and `runstructure/consulting-engagement`. For device inventory and services, use `runstructure/ai-device-fleet`. For an evidence review and decision brief, use `runstructure/research-sprint`. Ask one short question in chat if the answer would change which template to suggest. Use the setup card to collect project details and let the user explicitly create the workspace. Omit `template_repo` when the user wants to browse starters of the selected kind.
 - For Company Explore, direct the user to Structure in the sidebar. In chat, call `list_forkable` and use a returned forkable `base_repo`. `explore.open` is the app-only entrypoint.
 - When the user chooses a company template and asks to fork it, call `fork` with that `base_repo`. Let them review the details and select **Create fork** in the card. Once the receipt confirms the fork, point them to **Open repository on GitHub**.
 - Help the user choose an optional pack when they want more workflows. Go-to-market (`gtm-outbound`) adds outbound campaign review. Referral Partners (`referral-partners`) adds partner handoffs. Team Onboarding (`team-onboarding`) adds first-week routines for new hires. Use `install_pack` with their fork and the selected pack ID after they approve each installation. Report the resulting operating file count and check result.

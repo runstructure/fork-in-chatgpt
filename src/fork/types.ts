@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEMO_BASE_REPO, forkBaseRepos, SEED_TAG, workspaceKinds, type ForkBase } from "./bases.ts";
+import { DEMO_BASE_REPO, findForkBase, forkBaseRepos, SEED_TAG, workspaceKinds, type ForkBase } from "./bases.ts";
 import { packIds } from "./pack_catalog.ts";
 
 const repoSlug = z.string().regex(/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i);
@@ -47,8 +47,18 @@ export const listForkableOutputSchema = z.strictObject({
 });
 export const exploreOpenInputSchema = listForkableInputSchema;
 export const exploreOpenOutputSchema = listForkableOutputSchema;
-export const genesisOpenInputSchema = z.strictObject({ kind: workspaceKindSchema });
-export const genesisOpenOutputSchema = listForkableOutputSchema.extend({ start_kind: workspaceKindSchema });
+export const genesisOpenInputSchema = z.strictObject({
+  kind: workspaceKindSchema,
+  template_repo: forkBaseRepoSchema.optional().describe("Choose a matching template when the goal is clear. Consulting or client engagement: runstructure/consulting-engagement. AI device fleet: runstructure/ai-device-fleet. Research sprint: runstructure/research-sprint."),
+}).refine(({ kind, template_repo }) => {
+  if (!template_repo) return true;
+  const base = findForkBase(template_repo);
+  return base?.kind === kind && base.start === "template";
+}, { path: ["template_repo"], message: "Choose a template that matches the company or project kind." });
+export const genesisOpenOutputSchema = listForkableOutputSchema.extend({
+  start_kind: workspaceKindSchema,
+  template_repo: forkBaseRepoSchema.optional(),
+});
 
 export const forkInputSchema = z.strictObject({ base_repo: z.string() });
 export const FORK_FORM_PRESENTATION = "structure/fork-form";

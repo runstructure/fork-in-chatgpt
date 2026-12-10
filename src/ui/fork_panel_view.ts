@@ -118,7 +118,7 @@ export function mountForkPanel(app: App, root: HTMLElement, { showCatalog = true
     const project = base.kind === "project";
     nameFieldLabel.textContent = project ? "Project name" : base.start === "blank" ? "Company name" : "New client name";
     ownerFieldLabel.textContent = project ? "Project lead and working style" : "Owner and voice";
-    aboutFieldLabel.textContent = project ? "What are you building?" : "What does the company do?";
+    aboutFieldLabel.textContent = project ? "What outcome should this project deliver?" : "What does the company do?";
     const defaults = forkDefaultsForBase(base.base_repo);
     for (const [name, value] of Object.entries(defaults)) {
       const field = previewForm.elements.namedItem(name);

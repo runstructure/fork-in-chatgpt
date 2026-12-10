@@ -11,13 +11,14 @@
       <main id="company-explore" class="surface">
         <header class="flow">
           <h1 id="explore-title">Company Explore</h1>
-          <p id="explore-intro" class="muted">Start a company or project from scratch or use a template. Private records stay behind.</p>
+          <p id="explore-intro" class="muted">Start a company or project with the instructions, workflows, and records your agents use to do the work.</p>
         </header>
-        <div class="flow explore-search">
+        <section id="explore-recommendation" class="stack" aria-label="Recommended template" hidden></section>
+        <div class="flow explore-search" hidden>
           <label for="explore-search">Search templates and packs</label>
           <input id="explore-search" type="search" placeholder="Try consulting, fleet, or outbound" autocomplete="off" aria-controls="explore-starters explore-companies explore-projects explore-packs explore-repositories">
         </div>
-        <p id="gallery-status" class="muted" role="status">Loading companies…</p>
+        <p id="gallery-status" class="muted" role="status">Loading templates…</p>
         <section id="explore-repositories" class="stack" aria-labelledby="repositories-title" hidden>
           <h2 id="repositories-title">Repositories opened here</h2>
           <div id="recent-repositories" class="stack"></div>
@@ -34,8 +35,9 @@
           <h2 id="projects-title">Project templates</h2>
           <div id="projects-gallery" class="explore-gallery"></div>
         </section>
-        <section id="explore-packs" class="stack"></section>
+        <section id="explore-packs" class="stack" hidden></section>
         <p id="search-status" class="muted" role="status"></p>
+        <button id="browse-templates" class="action text-action" type="button" hidden>Browse templates</button>
       </main>
       <section id="fork-panel" class="surface" aria-labelledby="fork-title" hidden>
         <div class="flow">

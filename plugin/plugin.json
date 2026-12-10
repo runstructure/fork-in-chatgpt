@@ -1,15 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "structure-fork",
-  "version": "0.6.1",
-  "description": "Start companies and projects from scratch or from a Structure template in ChatGPT.",
+  "version": "0.6.2",
+  "description": "Create Git-backed companies and projects with the instructions, workflows, and records AI agents use to do the work.",
   "author": { "name": "Structure" },
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Structure",
-        "shortDescription": "Start companies and projects",
-        "longDescription": "Start with a blank Structure scaffold or choose a company or project template. Add workflow packs to companies and review upstream operating changes before applying them.",
+        "shortDescription": "Workspaces for AI agents",
+        "longDescription": "Create a Git-backed company or project where AI agents follow documented roles, workflows, and decisions. Start from scratch or choose a template, add optional workflow packs, and review upstream changes before applying them.",
         "developerName": "Structure",
         "category": "Business & Operations",
         "capabilities": ["Interactive", "Read", "Write"],

@@ -6,7 +6,7 @@ const version = "2026-07-28";
 const apps = [
   ["explore.open", "ui://structure/explore", "explore.html"],
   ["list_forkable", "ui://structure/explore/catalog", "explore.html"],
-  ["genesis.open", "ui://structure/explore/catalog", "explore.html"],
+  ["genesis.open", "ui://structure/explore/start", "explore.html"],
   ["fork", "ui://structure/fork-panel", "fork-panel.html"],
   ["install_pack", "ui://structure/fork-panel", "fork-panel.html"],
   ["get_update", "ui://structure/update-card", "update-card.html"],
@@ -21,7 +21,7 @@ async function callMcp(method, params = {}) {
       Accept: "application/json, text/event-stream",
       "MCP-Protocol-Version": version,
       "Mcp-Method": method,
-      ...(params.uri && { "Mcp-Name": params.uri }),
+      ...((params.uri || params.name) && { "Mcp-Name": params.uri ?? params.name }),
     },
     body: JSON.stringify({
       jsonrpc: "2.0", id: 1, method, params: {
@@ -58,5 +58,13 @@ await Promise.all([...resources].map(async ([uri, file]) => {
     readFile(new URL(`../dist/ui/${file}`, import.meta.url), "utf8"),
   ]);
   assert.ok(remote.contents[0]?.text === local, `${uri} differs from the locally tested build`);
+  if (uri === "ui://structure/explore/start") {
+    assert.equal(remote.contents[0]._meta["openai/ui"].preferredDisplayMode, "inline");
+  }
 }));
+const consulting = await callMcp("tools/call", {
+  name: "genesis.open",
+  arguments: { kind: "project", template_repo: "runstructure/consulting-engagement" },
+});
+assert.deepEqual(consulting.structuredContent?.entries.map(({ name }) => name), ["Consulting Engagement"]);
 console.log(`Live Work preflight passed for ${origin.origin}. All ${apps.length} tool bindings and ${resources.size} resources match.`);

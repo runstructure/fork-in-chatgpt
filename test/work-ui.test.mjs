@@ -300,6 +300,32 @@ test("each new gallery card keeps its selected seed through review and creation"
   assert.deepEqual(calls, bases.map((base) => ({ name: "fork", args: { base_repo: base.repo } })));
 });
 
+test("Genesis recommends only the matching template and loads the catalog on demand", async (t) => {
+  const fixture = await startFixture(t);
+  const repo = "runstructure/consulting-engagement";
+  const { frame, uri, calls, confirmations } = await openCard(t, fixture, "genesis.open", {
+    kind: "project", template_repo: repo,
+  });
+  const resource = (await fixture.request("resources/read", { uri })).contents[0];
+  assert.equal(resource._meta["openai/ui"].preferredDisplayMode, "inline");
+  const recommendation = frame.getByRole("region", { name: "Recommended template" });
+  await recommendation.getByRole("heading", { name: "Consulting Engagement" }).waitFor();
+  assert.equal(await frame.getByRole("heading", { name: "AI Device Fleet" }).count(), 0);
+  assert.equal(await frame.getByRole("searchbox").count(), 0);
+  assert.deepEqual(calls, []);
+
+  await frame.getByRole("button", { name: "Browse templates" }).click();
+  await frame.getByRole("heading", { name: "AI Device Fleet" }).waitFor();
+  await frame.getByRole("heading", { name: "Bright Smile Dental" }).waitFor();
+  await frame.getByRole("button", { name: "Back to recommendation" }).click();
+  await recommendation.getByRole("button", { name: "Use Consulting Engagement template" }).click();
+  const projectName = frame.getByRole("textbox", { name: "Project name" });
+  await projectName.waitFor();
+  assert.equal(await projectName.inputValue(), forkDefaultsForBase(repo).client_name);
+  assert.deepEqual(calls, [{ name: "list_forkable", args: {} }, { name: "fork", args: { base_repo: repo } }]);
+  assert.deepEqual(confirmations, []);
+});
+
 test("Genesis separates blank starters, project templates, and opened repositories", async (t) => {
   const writes = [];
   const fixture = await startFixture(t, {
@@ -331,7 +357,7 @@ test("Genesis separates blank starters, project templates, and opened repositori
   assert.equal(await projectName.inputValue(), "");
   await projectName.fill("Ridge Project");
   await frame.getByRole("textbox", { name: "Project lead and working style" }).fill("Sam · Verify and document changes");
-  await frame.getByRole("textbox", { name: "What are you building?" }).fill("A private research workspace.");
+  await frame.getByRole("textbox", { name: "What outcome should this project deliver?" }).fill("A private research workspace.");
   await frame.getByRole("button", { name: "Review details", exact: true }).click();
   await frame.getByRole("heading", { name: "Review project details" }).waitFor();
   assert.deepEqual(confirmations, []);

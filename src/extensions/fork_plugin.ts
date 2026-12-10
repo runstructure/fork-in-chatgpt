@@ -42,6 +42,7 @@ const FORK_PANEL_URI = "ui://structure/fork-panel";
 const UPDATE_CARD_URI = "ui://structure/update-card";
 const EXPLORE_URI = "ui://structure/explore";
 const EXPLORE_CHAT_URI = "ui://structure/explore/catalog";
+const GENESIS_URI = "ui://structure/explore/start";
 const FORM_KEY = "fork_answers";
 const forkForm = (defaults: ForkAnswers, base: ForkBase) => ({
   type: "object",
@@ -62,7 +63,7 @@ const forkForm = (defaults: ForkAnswers, base: ForkBase) => ({
     },
     about: {
       type: "string",
-      title: base.kind === "project" ? "What are you building?" : "What does the company do?",
+      title: base.kind === "project" ? "What outcome should this project deliver?" : "What does the company do?",
       default: defaults.about,
       minLength: 1,
       maxLength: 1200,
@@ -105,13 +106,14 @@ const catalog: ListForkableOutput = {
   ],
 };
 
-function listCatalog(kind?: ForkBase["kind"]) {
+function listCatalog(kind?: ForkBase["kind"], templateRepo?: ForkBase["repo"]) {
   const entries = kind
-    ? catalog.entries.filter((entry) => entry.availability === "forkable" && entry.kind === kind)
+    ? catalog.entries.filter((entry) => entry.availability === "forkable" && entry.kind === kind && (!templateRepo || entry.base_repo === templateRepo))
     : catalog.entries;
   const text = entries.map((entry) => {
     if (entry.availability === "preview") return `${entry.name} (preview) · ${entry.description}`;
     if (entry.start === "blank") return `Start a ${entry.kind} from scratch · ${entry.description}`;
+    if (templateRepo) return `${entry.name} · ${entry.description}`;
 
     const counts = [
       `${entry.playbook_count} operating files`,
@@ -251,7 +253,10 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
 function registerPanel(server: McpServer, name: string, title: string, uri: string, connectOrigin?: string) {
   const html = new URL(`../../dist/ui/${name}.html`, import.meta.url);
   const meta = {
-    "openai/ui": { availableDisplayModes: ["inline", "fullscreen"] } satisfies OpenAIUiResourceMetadata,
+    "openai/ui": {
+      availableDisplayModes: ["inline", "fullscreen"],
+      ...(uri === GENESIS_URI && { preferredDisplayMode: "inline" }),
+    } satisfies OpenAIUiResourceMetadata,
     ...(connectOrigin && {
       ui: { csp: { connectDomains: [connectOrigin] } },
       "openai/widgetCSP": { connect_domains: [connectOrigin] },
@@ -280,11 +285,12 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, confirmationOrigin);
       registerPanel(server, "explore", "Company Explore", EXPLORE_URI, confirmationOrigin);
       registerPanel(server, "explore", "Company Explore", EXPLORE_CHAT_URI, confirmationOrigin);
+      registerPanel(server, "explore", "Structure Setup", GENESIS_URI, confirmationOrigin);
       if (runtime) registerPanel(server, "update-card", "Structure Update", UPDATE_CARD_URI);
 
       registerAppTool(server, "explore.open", {
         title: "Company Explore",
-        description: "Browse Structure company and project templates and start a new fork.",
+        description: "Browse company and project templates for Git-backed workspaces where AI agents follow documented roles, workflows, and decisions.",
         inputSchema: exploreOpenInputSchema,
         outputSchema: exploreOpenOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -304,15 +310,15 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       }, () => listCatalog());
 
       registerAppTool(server, "genesis.open", {
-        title: "Open Structure’s company and project chooser",
-        description: "Open the Structure chooser before collecting setup details when the user wants to start a company, start a project, or set up a client engagement. Use kind project for a consulting engagement, research sprint, or fleet project. The chooser offers a blank scaffold and templates.",
+        title: "Start with Structure",
+        description: "Open an inline setup card for a Git-backed company or project where AI agents follow documented roles, workflows, and decisions. When the goal clearly fits a template, pass template_repo and show that recommendation. For a consulting project or client engagement use kind project and runstructure/consulting-engagement. Ask one short question in chat if the goal is unclear and the answer would change the recommendation. Omit template_repo to show starters for the selected kind when asked to browse.",
         inputSchema: genesisOpenInputSchema,
         outputSchema: genesisOpenOutputSchema,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-        _meta: { ui: { resourceUri: EXPLORE_CHAT_URI, visibility: ["model", "app"] } },
-      }, ({ kind }) => {
-        const result = listCatalog(kind);
-        return { ...result, structuredContent: { ...result.structuredContent, start_kind: kind } };
+        _meta: { ui: { resourceUri: GENESIS_URI, visibility: ["model", "app"] } },
+      }, ({ kind, template_repo }) => {
+        const result = listCatalog(kind, template_repo);
+        return { ...result, structuredContent: { ...result.structuredContent, start_kind: kind, template_repo } };
       });
 
       registerAppTool(server, "fork", {
