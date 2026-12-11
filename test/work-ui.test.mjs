@@ -255,7 +255,7 @@ test("chat review opens in place and only the separate GitHub publish button sub
 test("existing Explore conversations can still read their gallery resource and display settings", async (t) => {
   const fixture = await startFixture(t);
   for (const suffix of ["", "/catalog", "/start"]) {
-    const bases = ["ui://structure/v4/explore", "ui://structure/v3/explore", "ui://structure/v2/explore", "ui://structure/explore"];
+    const bases = ["ui://structure/v5/explore", "ui://structure/v4/explore", "ui://structure/v3/explore", "ui://structure/v2/explore", "ui://structure/explore"];
     const [current, ...aliases] = await Promise.all(bases.map(async (base) => {
       const uri = base + suffix;
       const resource = (await fixture.request("resources/read", { uri })).contents[0];
@@ -275,7 +275,7 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   const fixture = await startFixture(t);
   const answers = { ...forkAnswerDefaults, client_name: "Custom Vet Clinic" };
   const { frame, uri, calls, messages, confirmations } = await openCard(t, fixture, "list_forkable", {}, { action: "accept", content: answers });
-  assert.equal(uri, "ui://structure/v4/explore/catalog");
+  assert.equal(uri, "ui://structure/v5/explore/catalog");
   const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
   await search.fill("bright dental");
   await frame.getByRole("button", { name: "Use Bright Smile Dental template" }).click();
@@ -329,6 +329,34 @@ test("each new gallery card keeps its selected seed through review and creation"
   assert.deepEqual(calls, bases.map((base) => ({ name: "fork", args: { base_repo: base.repo } })));
 });
 
+test("inspect a template without starting a fork and return to the same search", async (t) => {
+  const fixture = await startFixture(t);
+  const { frame, calls, confirmations } = await openCard(t, fixture, "explore.open", {});
+  const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
+  await search.fill("bright smile");
+  const view = frame.getByRole("button", { name: "View details for Bright Smile Dental", exact: true });
+  await view.click();
+  const details = frame.getByRole("region", { name: "Bright Smile Dental" });
+  await details.getByRole("heading", { name: "Inside the template" }).waitFor();
+  assert.equal(await details.locator("#template-details-revision").getAttribute("title"), forkBases[0].seedSha);
+  await details.getByText("6 private records kept at source", { exact: true }).waitFor();
+  await details.locator("summary", { hasText: "Weekly Client Update" }).click();
+  await details.getByText("routines/weekly-client-update.md", { exact: true }).waitFor();
+  assert.deepEqual(calls, []);
+  assert.deepEqual(confirmations, []);
+
+  await details.getByRole("button", { name: "Back", exact: true }).click();
+  assert.equal(await search.inputValue(), "bright smile");
+  assert.equal(await view.evaluate((element) => element.ownerDocument.activeElement === element), true);
+  await view.click();
+  await details.getByRole("button", { name: "Use Bright Smile Dental template" }).click();
+  await checkClientFields(frame);
+  assert.deepEqual(calls, [{ name: "fork", args: { base_repo: DEMO_BASE_REPO } }]);
+  assert.deepEqual(confirmations, []);
+  await frame.getByRole("button", { name: "Back to template" }).click();
+  await details.getByRole("heading", { name: "Inside the template" }).waitFor();
+});
+
 test("Genesis recommends only the matching template and loads the catalog on demand", async (t) => {
   const fixture = await startFixture(t);
   const repo = "runstructure/consulting-engagement";
@@ -344,6 +372,10 @@ test("Genesis recommends only the matching template and loads the catalog on dem
   await recommendation.getByText("1 private record kept at source", { exact: true }).waitFor();
   assert.equal(await frame.getByRole("heading", { name: "AI Device Fleet" }).count(), 0);
   assert.equal(await frame.getByRole("searchbox").count(), 0);
+  await recommendation.getByRole("button", { name: "View details for Consulting Engagement" }).click();
+  const details = frame.getByRole("region", { name: "Consulting Engagement" });
+  await details.getByText("engagement/brief.md", { exact: true }).waitFor();
+  await details.getByRole("button", { name: "Back", exact: true }).click();
   assert.deepEqual(calls, []);
 
   await frame.getByRole("button", { name: "Browse templates" }).click();

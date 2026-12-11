@@ -15,6 +15,7 @@ import {
 } from "../fork/types.ts";
 import { mountExplorePack } from "./explore_pack.ts";
 import { mountForkPanel } from "./fork_panel_view.ts";
+import { templateSamples } from "./template_samples.ts";
 
 const gallery = document.querySelector<HTMLDivElement>("#gallery")!;
 const projectGallery = document.querySelector<HTMLDivElement>("#projects-gallery")!;
@@ -35,6 +36,11 @@ const searchStatus = document.querySelector<HTMLParagraphElement>("#search-statu
 const cardTemplate = document.querySelector<HTMLTemplateElement>("#company-card")!;
 const towerPrint = document.querySelector<HTMLTemplateElement>("#tower-print")!;
 const catalogStatus = document.querySelector<HTMLParagraphElement>("#gallery-status")!;
+const templateDetails = document.querySelector<HTMLElement>("#template-details")!;
+const templateTitle = document.querySelector<HTMLHeadingElement>("#template-details-title")!;
+const templateExamples = document.querySelector<HTMLDivElement>("#template-examples")!;
+const backToCatalog = document.querySelector<HTMLButtonElement>("#back-to-catalog")!;
+const useTemplateFromDetails = document.querySelector<HTMLButtonElement>("#use-template-from-details")!;
 const forkPanel = document.querySelector<HTMLElement>("#fork-panel")!;
 const forkNavigation = document.querySelector<HTMLFieldSetElement>("#fork-navigation")!;
 const backToExplore = document.querySelector<HTMLButtonElement>("#back-to-explore")!;
@@ -54,6 +60,8 @@ let receivedCatalog = false;
 let fallbackTimer: number | undefined;
 let selectedBase: ForkBaseReference | undefined;
 let returnFocus: HTMLButtonElement | undefined;
+let templateLauncher: HTMLButtonElement | undefined;
+let inspectedBase: ForkBaseReference | undefined;
 let catalogEntries: ForkableEntry[] = [];
 let startKind: ForkBaseReference["kind"] | undefined;
 let recommendation: ForkableEntry | undefined;
@@ -63,8 +71,10 @@ const openedReceipts = new Map<string, ForkReceipt>();
 
 function showForkPanel(button: HTMLButtonElement) {
   returnFocus = button;
+  backToExplore.textContent = templateDetails.hidden ? "Back to Explore" : "Back to template";
   forkStatus.textContent = "";
   explore.hidden = true;
+  templateDetails.hidden = true;
   forkPanel.hidden = false;
 }
 
@@ -81,8 +91,27 @@ backToExplore.addEventListener("click", () => {
   returnFocus = undefined;
   selectedBase = undefined;
   forkPanel.hidden = true;
+  const toTemplate = button === useTemplateFromDetails;
+  templateDetails.hidden = !toTemplate;
+  explore.hidden = toTemplate;
+  restoreCatalogFocus(button);
+});
+
+function restoreCatalogFocus(button?: HTMLButtonElement) {
+  (button?.isConnected ? button : searchContainer.hidden ? browseTemplates : search).focus();
+}
+
+backToCatalog.addEventListener("click", () => {
+  const button = templateLauncher;
+  inspectedBase = undefined;
+  templateLauncher = undefined;
+  templateDetails.hidden = true;
   explore.hidden = false;
-  (button?.isConnected ? button : search).focus();
+  restoreCatalogFocus(button);
+});
+
+useTemplateFromDetails.addEventListener("click", () => {
+  if (inspectedBase) openFork(inspectedBase, useTemplateFromDetails);
 });
 
 forkInChat.addEventListener("click", async () => {
@@ -157,6 +186,69 @@ function rememberReceipt(receipt: ForkReceipt) {
   renderRepositories(queryTerms());
 }
 
+function renderCounts(counts: HTMLElement, entry: ForkableEntry, explainTransfer: boolean) {
+  const forkable = entry.availability === "forkable";
+  const bands = [
+    { item: "operating file", detail: explainTransfer ? " to copy" : "", count: entry.playbook_count },
+    { item: "identity file", detail: explainTransfer ? " to write" : "", count: entry.identity_count },
+    { item: "private record", detail: explainTransfer ? " kept at source" : " excluded", count: forkable ? entry.private_count : undefined },
+  ];
+  counts.replaceChildren();
+  for (const { item, detail, count } of bands) {
+    if (count === undefined || (!forkable && count === 0)) continue;
+    const band = document.createElement("li");
+    const value = document.createElement("strong");
+    value.textContent = String(count);
+    band.append(value, ` ${item}${count === 1 ? "" : "s"}${detail}`);
+    counts.append(band);
+  }
+  counts.hidden = counts.childElementCount === 0 || (forkable && entry.start === "blank");
+}
+
+function openTemplateDetails(
+  entry: Extract<ForkableEntry, { availability: "forkable" }>,
+  base: ForkBaseReference,
+  button: HTMLButtonElement,
+) {
+  const source = findForkBase(base.base_repo);
+  if (source?.start !== "template" || source.seedSha !== base.seed_sha) return;
+
+  templateLauncher = button;
+  inspectedBase = base;
+  templateTitle.textContent = entry.name;
+  templateDetails.querySelector("#template-details-kind")!.textContent = entry.kind === "project" ? "Project template" : "Company template";
+  templateDetails.querySelector("#template-details-description")!.textContent = entry.description;
+  const revision = templateDetails.querySelector<HTMLElement>("#template-details-revision")!;
+  revision.textContent = `${entry.seed_tag} · ${entry.seed_sha.slice(0, 7)}`;
+  revision.title = entry.seed_sha;
+  renderCounts(templateDetails.querySelector("#template-details-counts")!, entry, true);
+  useTemplateFromDetails.disabled = !connected;
+  useTemplateFromDetails.setAttribute("aria-label", `Use ${entry.name} template`);
+  templateExamples.replaceChildren(...templateSamples[source.repo].map((sample, index) => {
+    const details = document.createElement("details");
+    details.open = index === 0;
+    const title = document.createElement("summary");
+    const kind = document.createElement("span");
+    kind.className = "eyebrow";
+    kind.textContent = sample.kind;
+    title.append(sample.title, " ", kind);
+    const content = document.createElement("div");
+    content.className = "flow sample-content";
+    const path = document.createElement("p");
+    path.className = "mono muted";
+    path.textContent = sample.path;
+    const summary = document.createElement("p");
+    summary.textContent = sample.summary;
+    content.append(path, summary);
+    details.append(title, content);
+    return details;
+  }));
+
+  explore.hidden = true;
+  templateDetails.hidden = false;
+  templateTitle.focus();
+}
+
 function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommendation") {
   const lead = layout !== "entry";
   const focused = layout === "recommendation";
@@ -193,34 +285,26 @@ function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommenda
   }
   card.querySelector(".company-description")!.textContent = entry.description;
 
-  const counts = card.querySelector<HTMLElement>(".company-counts")!;
-  const bands = [
-    { item: "operating file", detail: focused ? " to copy" : "", count: entry.playbook_count },
-    { item: "identity file", detail: focused ? " to write" : "", count: entry.identity_count },
-    { item: "private record", detail: focused ? " kept at source" : " excluded", count: forkable ? entry.private_count : undefined },
-  ];
-  for (const { item, detail, count } of bands) {
-    if (count === undefined || (!forkable && count === 0)) continue;
-    const band = document.createElement("li");
-    const value = document.createElement("strong");
-    value.textContent = String(count);
-    band.append(value, ` ${item}${count === 1 ? "" : "s"}${detail}`);
-    counts.append(band);
-  }
-  counts.hidden = counts.childElementCount === 0 || (forkable && entry.start === "blank");
+  renderCounts(card.querySelector(".company-counts")!, entry, focused);
 
   if (forkable) {
     const base = {
       base_name: entry.name, base_repo: entry.base_repo, seed_tag: entry.seed_tag, seed_sha: entry.seed_sha,
       kind: entry.kind, start: entry.start,
     };
-    const button = card.querySelector("button")!;
+    const button = card.querySelector<HTMLButtonElement>(".use-template")!;
+    card.querySelector<HTMLElement>(".template-actions")!.hidden = false;
     button.classList.add(lead ? "primary" : "text-action");
-    button.hidden = false;
     button.disabled = !connected;
     if (entry.start === "blank") button.textContent = `Start a ${entry.kind} from scratch`;
     else button.setAttribute("aria-label", `Use ${entry.name} template`);
     button.addEventListener("click", () => openFork(base, button));
+    if (entry.start === "template" && findForkBase(entry.base_repo)?.seedSha === entry.seed_sha) {
+      const view = card.querySelector<HTMLButtonElement>(".view-template")!;
+      view.hidden = false;
+      view.setAttribute("aria-label", `View details for ${entry.name}`);
+      view.addEventListener("click", () => openTemplateDetails(entry, base, view));
+    }
   }
   return card;
 }
@@ -353,6 +437,7 @@ async function connect() {
   try {
     await app.connect();
     connected = true;
+    useTemplateFromDetails.disabled = false;
     panel.connectionReady();
     pack.connectionReady();
     forkInChat.hidden = !openaiExtensions.message;
