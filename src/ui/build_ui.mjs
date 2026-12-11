@@ -16,6 +16,8 @@ async function bundleApp(entry, name) {
     bundle: true,
     format: "iife",
     platform: "browser",
+    // MCP embeds this UTF-8 HTML in JSON, which would escape ASCII-only JS escapes again.
+    charset: "utf8",
     minify: true,
     write: false,
   });

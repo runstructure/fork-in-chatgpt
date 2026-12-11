@@ -5,9 +5,9 @@ import { forkBases } from "../dist/fork/bases.js";
 const origin = new URL(process.argv[2] ?? "https://mcp.runstructure.com");
 const version = "2026-07-28";
 const apps = [
-  ["explore.open", "ui://structure/v3/explore", "explore.html"],
-  ["list_forkable", "ui://structure/v3/explore/catalog", "explore.html"],
-  ["genesis.open", "ui://structure/v3/explore/start", "explore.html"],
+  ["explore.open", "ui://structure/v4/explore", "explore.html"],
+  ["list_forkable", "ui://structure/v4/explore/catalog", "explore.html"],
+  ["genesis.open", "ui://structure/v4/explore/start", "explore.html"],
   ["fork", "ui://structure/fork-panel", "fork-panel.html"],
   ["install_pack", "ui://structure/fork-panel", "fork-panel.html"],
   ["get_update", "ui://structure/update-card", "update-card.html"],
@@ -77,7 +77,7 @@ await Promise.all([...resources].map(async ([uri, file]) => {
     readFile(new URL(`../dist/ui/${file}`, import.meta.url), "utf8"),
   ]);
   assert.ok(remote.contents[0]?.text === local, `${uri} differs from the locally tested build`);
-  if (uri === "ui://structure/v3/explore/start") {
+  if (uri === "ui://structure/v4/explore/start") {
     assert.equal(remote.contents[0]._meta["openai/ui"].preferredDisplayMode, "inline");
   }
 }));
