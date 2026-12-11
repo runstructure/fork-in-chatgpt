@@ -3,7 +3,12 @@
   "mcpServers": {
     "structure": {
       "type": "streamable-http",
-      "url": "https://mcp.runstructure.com/mcp"
+      "url": "https://mcp.runstructure.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": { "type": "none" }
+        }
+      }
     }
   }
 }
