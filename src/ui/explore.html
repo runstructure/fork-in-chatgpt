@@ -7,6 +7,7 @@
     <!-- app-styles -->
   </head>
   <body>
+    <!-- explore-icons -->
     <div class="app-frame">
       <main id="company-explore" class="surface">
         <div class="masthead"><!-- brand --><span class="edition" id="explore-edition">Playbook library</span></div>
@@ -25,11 +26,11 @@
           <div id="recent-repositories" class="stack"></div>
         </section>
         <section id="explore-companies" class="stack" aria-labelledby="templates-title" hidden>
-          <h2 id="templates-title">Company templates</h2>
+          <h2 id="templates-title"><svg class="section-print company-ink" aria-hidden="true" focusable="false"><use href="#print-company"/></svg>Company templates</h2>
           <div id="gallery" class="explore-gallery"></div>
         </section>
         <section id="explore-projects" class="stack" aria-labelledby="projects-title" hidden>
-          <h2 id="projects-title">Project templates</h2>
+          <h2 id="projects-title"><svg class="section-print project-ink" aria-hidden="true" focusable="false"><use href="#print-project"/></svg>Project templates</h2>
           <div id="projects-gallery" class="explore-gallery"></div>
         </section>
         <section id="explore-starters" class="stack" aria-labelledby="starters-title" hidden>
@@ -44,10 +45,11 @@
         <!-- fork-panel-content -->
       </section>
     </div>
+    <template id="tower-print"><!-- template-art --></template>
     <template id="company-card">
       <article class="explore-card">
         <figure class="template-art">
-          <!-- template-art -->
+          <svg aria-hidden="true" focusable="false"><use/></svg>
           <figcaption class="template-revision"></figcaption>
         </figure>
         <div class="flow">

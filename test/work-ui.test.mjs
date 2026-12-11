@@ -255,15 +255,18 @@ test("chat review opens in place and only the separate GitHub publish button sub
 test("existing Explore conversations can still read their gallery resource and display settings", async (t) => {
   const fixture = await startFixture(t);
   for (const suffix of ["", "/catalog", "/start"]) {
-    const [legacy, current] = await Promise.all(["ui://structure/explore", "ui://structure/v2/explore"].map(async (base) => {
+    const bases = ["ui://structure/v3/explore", "ui://structure/v2/explore", "ui://structure/explore"];
+    const [current, ...aliases] = await Promise.all(bases.map(async (base) => {
       const uri = base + suffix;
       const resource = (await fixture.request("resources/read", { uri })).contents[0];
       assert.equal(resource.uri, uri);
       return resource;
     }));
-    assert.ok(current.text && legacy.text === current.text, `Gallery HTML differs for ${legacy.uri}`);
-    assert.equal(legacy.mimeType, current.mimeType);
-    assert.deepEqual(legacy._meta, current._meta);
+    for (const alias of aliases) {
+      assert.ok(current.text && alias.text === current.text, `Gallery HTML differs for ${alias.uri}`);
+      assert.equal(alias.mimeType, current.mimeType);
+      assert.deepEqual(alias._meta, current._meta);
+    }
     assert.equal(current._meta["openai/ui"].preferredDisplayMode, suffix === "/start" ? "inline" : undefined);
   }
 });
@@ -272,7 +275,7 @@ test("the gallery keeps native Continue in place without submitting a fork", asy
   const fixture = await startFixture(t);
   const answers = { ...forkAnswerDefaults, client_name: "Custom Vet Clinic" };
   const { frame, uri, calls, messages, confirmations } = await openCard(t, fixture, "list_forkable", {}, { action: "accept", content: answers });
-  assert.equal(uri, "ui://structure/v2/explore/catalog");
+  assert.equal(uri, "ui://structure/v3/explore/catalog");
   const search = frame.getByRole("searchbox", { name: "Search templates and packs" });
   await search.fill("bright dental");
   await frame.getByRole("button", { name: "Use Bright Smile Dental template" }).click();

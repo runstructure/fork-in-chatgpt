@@ -41,7 +41,7 @@ import type { McpServerExtension } from "../mcp/server.ts";
 const FORK_PANEL_URI = "ui://structure/fork-panel";
 const UPDATE_CARD_URI = "ui://structure/update-card";
 // Work caches rendered views by URI. Give incompatible gallery builds a new namespace.
-const EXPLORE_URI = "ui://structure/v2/explore";
+const EXPLORE_URI = "ui://structure/v3/explore";
 const EXPLORE_CHAT_URI = `${EXPLORE_URI}/catalog`;
 const GENESIS_URI = `${EXPLORE_URI}/start`;
 const FORM_KEY = "fork_answers";
@@ -292,7 +292,7 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
       const confirmationOrigin = new URL(config.publicBaseUrl).origin;
       registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, confirmationOrigin);
       // Existing conversations can still request the original gallery addresses.
-      for (const gallery of [EXPLORE_URI, "ui://structure/explore"]) {
+      for (const gallery of [EXPLORE_URI, "ui://structure/v2/explore", "ui://structure/explore"]) {
         registerPanel(server, "explore", "Company Explore", gallery, confirmationOrigin);
         registerPanel(server, "explore", "Company Explore", `${gallery}/catalog`, confirmationOrigin);
         registerPanel(server, "explore", "Structure Setup", `${gallery}/start`, confirmationOrigin, "inline");

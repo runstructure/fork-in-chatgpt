@@ -33,6 +33,7 @@ const packsSection = document.querySelector<HTMLElement>("#explore-packs")!;
 const search = document.querySelector<HTMLInputElement>("#explore-search")!;
 const searchStatus = document.querySelector<HTMLParagraphElement>("#search-status")!;
 const cardTemplate = document.querySelector<HTMLTemplateElement>("#company-card")!;
+const towerPrint = document.querySelector<HTMLTemplateElement>("#tower-print")!;
 const catalogStatus = document.querySelector<HTMLParagraphElement>("#gallery-status")!;
 const forkPanel = document.querySelector<HTMLElement>("#fork-panel")!;
 const forkNavigation = document.querySelector<HTMLFieldSetElement>("#fork-navigation")!;
@@ -161,6 +162,15 @@ function renderCard(entry: ForkableEntry, layout: "entry" | "lead" | "recommenda
   const focused = layout === "recommendation";
   const forkable = entry.availability === "forkable";
   const card = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
+  const art = card.querySelector<HTMLElement>(".template-art")!;
+  if (forkable && entry.start === "blank") {
+    card.classList.add("starter-card", `${entry.kind}-ink`);
+    art.querySelector("use")!.setAttribute("href", `#print-${entry.kind}`);
+  } else if (lead) {
+    art.querySelector("svg")!.replaceWith(towerPrint.content.cloneNode(true));
+  } else {
+    art.remove();
+  }
   if (lead && forkable) {
     const revision = card.querySelector<HTMLElement>(".template-revision")!;
     revision.textContent = `${entry.seed_tag} · ${entry.seed_sha.slice(0, 7)}`;

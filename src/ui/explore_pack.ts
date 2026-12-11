@@ -10,10 +10,11 @@ function createPackCard(pack: (typeof packs)[number]) {
   article.className = "explore-pack-card stack";
   article.dataset.packId = pack.id;
   article.innerHTML = `
+    <svg class="pack-print" aria-hidden="true" focusable="false"><use href="#print-${pack.id}"/></svg>
     <div class="flow">
       <div class="row explore-pack-title">
         <h3></h3>
-        <span class="badge"></span>
+        <span class="pack-file-count"></span>
       </div>
       <p class="muted"></p>
     </div>
@@ -38,7 +39,7 @@ function createPackCard(pack: (typeof packs)[number]) {
   title.id = `explore-pack-${pack.id}`;
   title.textContent = pack.name;
   article.setAttribute("aria-labelledby", title.id);
-  article.querySelector(".explore-pack-title .badge")!.textContent = `${pack.fileCount} files`;
+  article.querySelector(".pack-file-count")!.textContent = `${pack.fileCount} files`;
   article.querySelector(".muted")!.textContent = pack.description;
 
   const form = article.querySelector<HTMLFormElement>("form")!;

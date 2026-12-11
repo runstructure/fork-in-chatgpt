@@ -1,8 +1,48 @@
-.explore-pack-card { min-width: 0; align-content: start; padding: 15px; border: 1px solid var(--line); background: var(--glass-pane); border-radius: 4px; }
-.explore-pack-title { gap: 4px 10px; }
+.explore-pack-grid { display: grid; }
+.explore-pack-card {
+  --print-medium: #a0b9e6;
+  --print-light: #edf2fb;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px 14px;
+  align-items: start;
+  min-width: 0;
+  padding-block: 16px;
+}
+.explore-pack-card:not([hidden]) ~ .explore-pack-card:not([hidden]) { border-block-start: 1px solid var(--line); }
+.pack-print { grid-area: 1 / 1; width: 36px; height: 36px; color: #284e8b; }
+.explore-pack-card[data-pack-id="gtm-outbound"] .pack-print { --print-medium: #ef9c80; --print-light: #fff4e8; color: #973e2c; }
+.explore-pack-card > :not(.pack-print) { grid-column: 2 / -1; }
+.explore-pack-title { gap: 4px 12px; align-items: baseline; }
 .explore-pack-title h3 { font: 600 20px/1.2 var(--sans); }
-.explore-pack-title .badge { font-family: var(--mono); }
-.explore-pack-card .muted { font-size: 14px; }
+.pack-file-count { color: var(--muted); font: 450 12px/1.4 var(--mono); white-space: nowrap; }
+.explore-pack-card .muted { font-size: 14px; max-inline-size: 62ch; }
 .explore-pack-details { min-width: 0; }
-.explore-pack-details summary { font-weight: 650; }
-.explore-pack-form { margin-block-start: 12px; }
+.explore-pack-details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  border-radius: 2px;
+  color: var(--blue);
+  font-size: 14px;
+}
+.explore-pack-details summary::-webkit-details-marker { display: none; }
+.explore-pack-details summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.explore-pack-details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.explore-pack-details summary:hover { text-decoration: underline; }
+.explore-pack-form { margin-block-start: 8px; }
+@container (min-width: 700px) {
+  .explore-pack-card { grid-template-columns: 40px minmax(0, 1fr) minmax(144px, 27%); column-gap: 16px; }
+  .explore-pack-card > .flow { grid-column: 2; }
+  .explore-pack-card > .explore-pack-details { grid-area: 1 / 3; justify-self: stretch; }
+  .explore-pack-details summary { margin-inline-start: auto; }
+}
