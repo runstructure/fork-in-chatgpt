@@ -40,9 +40,10 @@ import type { McpServerExtension } from "../mcp/server.ts";
 
 const FORK_PANEL_URI = "ui://structure/fork-panel";
 const UPDATE_CARD_URI = "ui://structure/update-card";
-const EXPLORE_URI = "ui://structure/explore";
-const EXPLORE_CHAT_URI = "ui://structure/explore/catalog";
-const GENESIS_URI = "ui://structure/explore/start";
+// Work caches rendered views by URI. Give incompatible gallery builds a new namespace.
+const EXPLORE_URI = "ui://structure/v2/explore";
+const EXPLORE_CHAT_URI = `${EXPLORE_URI}/catalog`;
+const GENESIS_URI = `${EXPLORE_URI}/start`;
 const FORM_KEY = "fork_answers";
 const forkForm = (defaults: ForkAnswers, base: ForkBase) => ({
   type: "object",
@@ -250,12 +251,19 @@ const forkHandler = (runtime?: ForkRuntime): ToolCallback<typeof forkInputSchema
   return forkPreview(base, issueConfirmation(), false, submission.data.content);
 };
 
-function registerPanel(server: McpServer, name: string, title: string, uri: string, connectOrigin?: string) {
+function registerPanel(
+  server: McpServer,
+  name: string,
+  title: string,
+  uri: string,
+  connectOrigin?: string,
+  preferredDisplayMode?: "inline",
+) {
   const html = new URL(`../../dist/ui/${name}.html`, import.meta.url);
   const meta = {
     "openai/ui": {
       availableDisplayModes: ["inline", "fullscreen"],
-      ...(uri === GENESIS_URI && { preferredDisplayMode: "inline" }),
+      ...(preferredDisplayMode && { preferredDisplayMode }),
     } satisfies OpenAIUiResourceMetadata,
     ...(connectOrigin && {
       ui: { csp: { connectDomains: [connectOrigin] } },
@@ -283,9 +291,12 @@ export function createForkPlugin(runtime?: ForkRuntime): McpServerExtension {
     register({ server, config }) {
       const confirmationOrigin = new URL(config.publicBaseUrl).origin;
       registerPanel(server, "fork-panel", "Structure Fork", FORK_PANEL_URI, confirmationOrigin);
-      registerPanel(server, "explore", "Company Explore", EXPLORE_URI, confirmationOrigin);
-      registerPanel(server, "explore", "Company Explore", EXPLORE_CHAT_URI, confirmationOrigin);
-      registerPanel(server, "explore", "Structure Setup", GENESIS_URI, confirmationOrigin);
+      // Existing conversations can still request the original gallery addresses.
+      for (const gallery of [EXPLORE_URI, "ui://structure/explore"]) {
+        registerPanel(server, "explore", "Company Explore", gallery, confirmationOrigin);
+        registerPanel(server, "explore", "Company Explore", `${gallery}/catalog`, confirmationOrigin);
+        registerPanel(server, "explore", "Structure Setup", `${gallery}/start`, confirmationOrigin, "inline");
+      }
       if (runtime) registerPanel(server, "update-card", "Structure Update", UPDATE_CARD_URI);
 
       registerAppTool(server, "explore.open", {

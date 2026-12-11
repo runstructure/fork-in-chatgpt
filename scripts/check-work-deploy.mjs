@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { forkBases } from "../dist/fork/bases.js";
 
 const origin = new URL(process.argv[2] ?? "https://mcp.runstructure.com");
 const version = "2026-07-28";
 const apps = [
-  ["explore.open", "ui://structure/explore", "explore.html"],
-  ["list_forkable", "ui://structure/explore/catalog", "explore.html"],
-  ["genesis.open", "ui://structure/explore/start", "explore.html"],
+  ["explore.open", "ui://structure/v2/explore", "explore.html"],
+  ["list_forkable", "ui://structure/v2/explore/catalog", "explore.html"],
+  ["genesis.open", "ui://structure/v2/explore/start", "explore.html"],
   ["fork", "ui://structure/fork-panel", "fork-panel.html"],
   ["install_pack", "ui://structure/fork-panel", "fork-panel.html"],
   ["get_update", "ui://structure/update-card", "update-card.html"],
@@ -40,11 +41,12 @@ async function callMcp(method, params = {}) {
   return result;
 }
 
-const [health, registry, discovery, eventRegistry] = await Promise.all([
+const [health, registry, discovery, eventRegistry, gallery] = await Promise.all([
   fetch(new URL("/health", origin), { signal: AbortSignal.timeout(12_000) }).then((response) => response.json()),
   callMcp("tools/list"),
   callMcp("server/discover"),
   callMcp("events/list"),
+  callMcp("tools/call", { name: "explore.open", arguments: {} }),
 ]);
 assert.equal(health.ok, true, "The hosted MCP failed its health check");
 assert.ok(discovery.capabilities?.events, "The hosted MCP did not advertise events");
@@ -56,6 +58,17 @@ for (const [name, uri] of apps) {
   assert.equal(tool?._meta?.ui?.resourceUri, uri, `${name} advertises a different resource`);
   assert.ok(tool.outputSchema, `${name} is missing its output schema`);
 }
+const launcher = registry.tools.find(({ name }) => name === "explore.open");
+assert.deepEqual(launcher._meta.ui.visibility, ["app"]);
+assert.deepEqual(launcher._meta["openai/ui"].entrypoints, [{ type: "global" }]);
+const entries = gallery.structuredContent?.entries;
+assert.ok(Array.isArray(entries), "Company Explore did not return a catalog");
+for (const base of forkBases) {
+  const entry = entries.find(({ base_repo }) => base_repo === base.repo);
+  assert.equal(entry?.availability, "forkable", `${base.name} is missing from the forkable catalog`);
+  assert.equal(entry.seed_sha, base.seedSha, base.name);
+  assert.equal(entry.private_count, base.counts.private_count, base.name);
+}
 
 const resources = new Map(apps.map(([, uri, file]) => [uri, file]));
 await Promise.all([...resources].map(async ([uri, file]) => {
@@ -64,7 +77,7 @@ await Promise.all([...resources].map(async ([uri, file]) => {
     readFile(new URL(`../dist/ui/${file}`, import.meta.url), "utf8"),
   ]);
   assert.ok(remote.contents[0]?.text === local, `${uri} differs from the locally tested build`);
-  if (uri === "ui://structure/explore/start") {
+  if (uri === "ui://structure/v2/explore/start") {
     assert.equal(remote.contents[0]._meta["openai/ui"].preferredDisplayMode, "inline");
   }
 }));
@@ -73,4 +86,4 @@ const consulting = await callMcp("tools/call", {
   arguments: { kind: "project", template_repo: "runstructure/consulting-engagement" },
 });
 assert.deepEqual(consulting.structuredContent?.entries.map(({ name }) => name), ["Consulting Engagement"]);
-console.log(`Live Work preflight passed for ${origin.origin}. All ${apps.length} tool bindings, ${resources.size} resources, and the base.updated event match. Active subscriptions: ${health.activeSubscriptions}.`);
+console.log(`Live Work preflight passed for ${origin.origin}. The global Company Explore returned ${entries.length} catalog entries. All ${apps.length} tool bindings, ${resources.size} resources, and the base.updated event match. Active subscriptions: ${health.activeSubscriptions}.`);

@@ -141,13 +141,13 @@ test("MCP initialize, tools/list, and events/list work over Streamable HTTP", as
     assert.equal(forkTool._meta?.ui?.resourceUri, "ui://structure/fork-panel");
     const listTool = toolList.find((tool) => tool.name === "list_forkable");
     assert.ok(listTool?.outputSchema);
-    assert.deepEqual(listTool._meta?.ui, { resourceUri: "ui://structure/explore/catalog" });
+    assert.deepEqual(listTool._meta?.ui, { resourceUri: "ui://structure/v2/explore/catalog" });
     const genesisTool = toolList.find((tool) => tool.name === "genesis.open");
     assert.ok(genesisTool?.outputSchema);
-    assert.deepEqual(genesisTool._meta?.ui, { resourceUri: "ui://structure/explore/start", visibility: ["model", "app"] });
+    assert.deepEqual(genesisTool._meta?.ui, { resourceUri: "ui://structure/v2/explore/start", visibility: ["model", "app"] });
     const exploreTool = toolList.find((tool) => tool.name === "explore.open");
     assert.ok(exploreTool?.outputSchema);
-    assert.deepEqual(exploreTool._meta?.ui, { resourceUri: "ui://structure/explore", visibility: ["app"] });
+    assert.deepEqual(exploreTool._meta?.ui, { resourceUri: "ui://structure/v2/explore", visibility: ["app"] });
     assert.deepEqual(exploreTool._meta?.["openai/ui"]?.entrypoints, [{ type: "global" }]);
     const explore = await mcpPost(baseUrl, {
       jsonrpc: "2.0",
